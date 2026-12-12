@@ -469,6 +469,15 @@ label.rad input:checked{background:#3A8EDB;box-shadow:inset 0 0 0 3px #fff}
             <select id="fallback"></select>
           </div>
           <div class="opt">
+            <span class="q">보조 작업 모델 (글자 수 줄이기 · 검사 · 언어 맞추기)</span>
+            <select id="helper"></select>
+            <span class="why">빠른 모델을 쓰면 전체 시간이 크게 줄어듭니다.</span>
+          </div>
+          <div class="opt">
+            <span class="q">방마다 작업 기록 보관 개수</span>
+            <select id="histCap"><option value="10">10개</option><option value="30">30개</option><option value="50">50개</option></select>
+          </div>
+          <div class="opt">
             <span class="q">나눠 복사 · 칸당 글자 수</span>
             <input type="number" id="splitSize" min="0" max="50000" step="100">
             <span class="why">0이면 안 나눔. 플랫폼 입력칸이 작을 때 씁니다.</span>
@@ -479,11 +488,7 @@ label.rad input:checked{background:#3A8EDB;box-shadow:inset 0 0 0 3px #fff}
             <span class="why">새 기록이 이보다 길면 여러 번에 나눠 이어서 정리합니다.</span>
           </div>
         </div>
-        <div class="opt">
-          <span class="q">방마다 작업 기록 보관 개수</span>
-          <select id="histCap"><option value="10">10개</option><option value="30">30개</option><option value="50">50개</option></select>
-        </div>
-        <label class="chk"><input type="checkbox" id="autoMiss">장기기억 정리 후 빠진 항목 자동 검사</label>
+        <label class="chk"><input type="checkbox" id="autoMiss">장기기억 정리 후 빠진 항목 자동 검사 (시간이 더 걸림)</label>
         <label class="chk"><input type="checkbox" id="autoCount">결과 나오면 토큰 수 자동 계산</label>
       </div>
 
@@ -624,7 +629,7 @@ function newRoom(name) {
     abbr: '', abbrLt: false, pins: [], lt: '', ltBackup: '',
     drafts: { lt: '', st: '', ps: '' }, history: [] };
 }
-const DEFAULT_OPT = { ovf: 'auto', fallback: '', splitSize: 0, chunkSize: 150000, autoMiss: true, autoCount: true, histCap: 30 };
+const DEFAULT_OPT = { ovf: 'auto', fallback: '', splitSize: 0, chunkSize: 150000, autoMiss: false, autoCount: true, histCap: 30, helper: 'gemini-3.7-flash' };
 function normalizeRoom(r) {
   const b = newRoom(r.name || '방');
   const x = { ...b, ...r, drafts: { ...b.drafts, ...(r.drafts || {}) } };
@@ -642,6 +647,8 @@ function normalizeState(d) {
   d.opt = { ...DEFAULT_OPT, ...(d.opt || {}) };
   if (d.opt.fallback && !MODELS.some(m => m.id === d.opt.fallback)) d.opt.fallback = '';
   if (!d.opt.v3) { d.opt.ovf = 'auto'; d.opt.v3 = true }
+  if (!d.opt.v4) { d.opt.autoMiss = false; d.opt.helper = DEFAULT_OPT.helper; d.opt.v4 = true }
+  if (!MODELS.some(m => m.id === d.opt.helper)) d.opt.helper = '';
   d.usage = { in: 0, out: 0, runs: 0, ...(d.usage || {}) };
   return d;
 }
@@ -677,7 +684,7 @@ let saveT; const lazySave = () => { clearTimeout(saveT); saveT = setTimeout(save
 /* ================= ui helpers ================= */
 let toastT;
 function toast(m) { $('toastMsg').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800) }
-function say(m, busy) { $('st').textContent = m; $('stlineMsg').textContent = m; $('stline').classList.toggle('on', !!busy) }
+function say(m, busy) { $('st').textContent = m; const x = $('stlineMsg'); x.dataset.base = busy ? m : ''; x.textContent = busy && t0 ? m + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' : m; $('stline').classList.toggle('on', !!busy) }
 function progress(p) {
   const bar = $('bar');
   if (p == null) { bar.classList.remove('on'); bar.firstElementChild.style.width = '0'; return }
@@ -749,6 +756,7 @@ function renderPins() {
 function renderSettings() {
   document.querySelectorAll('input[name=ovf]').forEach(x => x.checked = x.value === S.opt.ovf);
   fillSelect($('fallback'), [['', '사용 안 함'], ...MODELS.map(m => [m.id, m.name])], S.opt.fallback);
+  fillSelect($('helper'), [['', '작업 모델과 같게'], ...MODELS.map(m => [m.id, m.name])], S.opt.helper);
   $('splitSize').value = S.opt.splitSize; $('chunkSize').value = S.opt.chunkSize;
   $('histCap').value = String(S.opt.histCap); $('autoMiss').checked = S.opt.autoMiss; $('autoCount').checked = S.opt.autoCount;
   renderUsage();
@@ -912,6 +920,7 @@ $('abbr').oninput = e => { room().abbr = e.target.value; lazySave() };
 $('abbrLt').onchange = e => { room().abbrLt = e.target.checked; save() };
 document.querySelectorAll('input[name=ovf]').forEach(x => x.onchange = () => { S.opt.ovf = x.value; save() });
 $('fallback').onchange = e => { S.opt.fallback = e.target.value; save() };
+$('helper').onchange = e => { S.opt.helper = e.target.value; save() };
 $('splitSize').onchange = e => { S.opt.splitSize = Math.max(0, parseInt(e.target.value) || 0); e.target.value = S.opt.splitSize; save() };
 $('chunkSize').onchange = e => { S.opt.chunkSize = Math.min(800000, Math.max(20000, parseInt(e.target.value) || 150000)); e.target.value = S.opt.chunkSize; save() };
 $('autoMiss').onchange = e => { S.opt.autoMiss = e.target.checked; save() };
@@ -983,11 +992,12 @@ async function genOnce(model, system, user, opt) {
   }
   return j.text.trim();
 }
+const helper = () => ({ model: S.opt.helper || room().model });
 async function gen(system, user, opt = {}) {
-  const r = room();
-  try { return await genOnce(r.model, system, user, opt) }
+  const r = room(), model = opt.model || r.model;
+  try { return await genOnce(model, system, user, opt) }
   catch (e) {
-    if (e.refusal && S.opt.fallback && S.opt.fallback !== r.model) {
+    if (e.refusal && S.opt.fallback && S.opt.fallback !== model) {
       say('다른 모델로 다시 시도 중', true);
       return await genOnce(S.opt.fallback, system, user, opt);
     }
@@ -1087,7 +1097,7 @@ async function ensureLang(t, r, limit) {
   if (r.lang === 'Korean' || hangulRatio(t) < 0.03) return t;
   say(LANGS[r.lang].ko + '로 다시 바꾸는 중', true);
   const sys = `Rewrite the memory text below entirely in ${LANGS[r.lang].en}. Keep every fact, the structure, numbering and notation. Translate section headings too. Compact memo style.${limit ? ' At most ' + fmt(limit) + ' characters including spaces.' : ''} ${PLAIN} Output only the text.`;
-  return plain(await gen(sys, 'TEXT:\n' + t));
+  return plain(await gen(sys, 'TEXT:\n' + t, helper()));
 }
 function plain(t) {
   return t.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '')
@@ -1188,7 +1198,7 @@ async function missingCard(r, prev, log, res, rerun) {
   const pins = r.pins.length ? r.pins.map(p => '- ' + p).join('\n') : '(none)';
   let items = [];
   try {
-    const p = await genJSON(sysMissing(r), `PINNED:\n${pins}\n\nSOURCE, previous memory file:\n${prev.trim() || '(empty)'}\n\nSOURCE, new logs:\n${log.trim() || '(none)'}\n\nNEW memory file:\n${res.text}`, { temperature: 0.1, maxTokens: 8192 });
+    const p = await genJSON(sysMissing(r), `PINNED:\n${pins}\n\nSOURCE, previous memory file:\n${prev.trim() || '(empty)'}\n\nSOURCE, new logs:\n${log.trim() || '(none)'}\n\nNEW memory file:\n${res.text}`, { temperature: 0.1, maxTokens: 8192, ...helper() });
     if (Array.isArray(p)) items = p.filter(x => x && x.item).slice(0, 12);
   } catch (e) {
     if (e instanceof SyntaxError) { toast('검사 결과를 읽지 못해 건너뜁니다'); return }
@@ -1216,7 +1226,7 @@ async function cutCard(res, limit) {
   say('뺄 후보 찾는 중', true);
   const pins = room().pins.length ? '\n\nPINNED FACTS:\n' + room().pins.map(p => '- ' + p).join('\n') : '';
   let items = [];
-  try { const p = await genJSON(sysCut(len(res.text), limit), 'TEXT:\n' + res.text + pins, { temperature: 0.1, maxTokens: 8192 }); if (Array.isArray(p)) items = p }
+  try { const p = await genJSON(sysCut(len(res.text), limit), 'TEXT:\n' + res.text + pins, { temperature: 0.1, maxTokens: 8192, ...helper() }); if (Array.isArray(p)) items = p }
   catch (e) { if (e instanceof SyntaxError) return toast('후보를 읽지 못했습니다. 다시 시도하세요'); throw e }
   items = items.filter(x => x && typeof x.target === 'string' && x.target && res.text.includes(x.target))
     .map(x => ({ ...x, replace: String(x.replace || ''), save: len(x.target) - len(String(x.replace || '')) })).filter(x => x.save > 0);
@@ -1259,7 +1269,7 @@ async function doOverflow(res, limit) {
     for (let i = 0; i < 3 && len(t) > limit; i++) {
       say('글자 수 초과 (' + fmt(len(t)) + ' / ' + fmt(limit) + '자) · 줄이는 중 ' + (i + 1) + '/3', true);
       const pins = room().pins.length ? '\n\nPINNED FACTS:\n' + room().pins.map(p => '- ' + p).join('\n') : '';
-      const out = await ensureLang(plain(await gen(sysShorten(room(), len(t), limit), 'TEXT:\n' + t + pins)), room(), limit);
+      const out = await ensureLang(plain(await gen(sysShorten(room(), len(t), limit), 'TEXT:\n' + t + pins, helper())), room(), limit);
       if (len(out) < len(t)) t = out;
     }
     res.text = t;
@@ -1279,7 +1289,7 @@ async function ambCard(res, source) {
   try {
     say('애매한 부분 찾는 중', true);
     let items = [];
-    const p = await genJSON(sysAmb(), 'SOURCE:\n' + source + '\n\nTRANSLATION:\n' + res.text, { temperature: 0.2, maxTokens: 8192 });
+    const p = await genJSON(sysAmb(), 'SOURCE:\n' + source + '\n\nTRANSLATION:\n' + res.text, { temperature: 0.2, maxTokens: 8192, ...helper() });
     if (Array.isArray(p)) items = p.filter(x => x && x.current && x.alt && res.text.includes(x.current));
     const c = optionCard('애매한 부분', '원하는 쪽을 고르고 반영을 누르세요.');
     if (!items.length) c.list.appendChild(el('div', 'empty', '애매한 부분 없음'));
@@ -1407,12 +1417,15 @@ async function runPS() {
   await handleOverflow(res, r.otherLimit);
   pushHistory(r, 'ps', [{ title: '페르소나 · 유저노트', text: res.text }]); save(); renderHistory();
 }
+let t0 = 0, tick0 = null;
 async function go(fn) {
   if (busy) return;
   lock(true); room().used = Date.now();
+  t0 = Date.now(); clearInterval(tick0);
+  tick0 = setInterval(() => { const el2 = $('stlineMsg'); if (!el2.dataset.base) return; el2.textContent = el2.dataset.base + ' · ' + Math.round((Date.now() - t0) / 1000) + '초' }, 1000);
   try { await fn(); say(document.querySelector('#results [data-kind=cut]') ? '글자 수 초과 · 뺄 후보를 골라 주세요' : '완료'); progress(100); renderUsage() }
   catch (e) { say(e.message); toast(e.message) }
-  finally { lock(false); save(); setTimeout(() => progress(null), 600); $('stline').classList.remove('on') }
+  finally { clearInterval(tick0); lock(false); save(); setTimeout(() => progress(null), 600); $('stline').classList.remove('on') }
 }
 $('go').onclick = () => go({ lt: () => runLT(), st: runST, ps: runPS }[room().mode]);
 
@@ -1421,7 +1434,7 @@ $('pinSuggest').onclick = () => go(async () => {
   const r = room(), mem = r.lt.trim();
   if (!mem) throw new Error('저장된 장기기억이 없습니다. 먼저 정리를 한 번 하세요');
   say('추천 중', true);
-  const p = await genJSON(sysPinSuggest(r), 'PINNED:\n' + (r.pins.join('\n') || '(none)') + '\n\nMEMORY:\n' + mem, { temperature: 0.2, maxTokens: 8192 });
+  const p = await genJSON(sysPinSuggest(r), 'PINNED:\n' + (r.pins.join('\n') || '(none)') + '\n\nMEMORY:\n' + mem, { temperature: 0.2, maxTokens: 8192, ...helper() });
   const box = $('pinSugList'); box.innerHTML = '';
   const items = (Array.isArray(p) ? p : []).filter(x => x && x.item);
   if (!items.length) box.appendChild(el('div', 'empty', '추천할 항목이 없습니다'));
