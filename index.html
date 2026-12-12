@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob:; connect-src https:">
+<title>memory.exe — Code Navigator</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'Galmuri11';font-weight:400;font-display:swap;
+  src:url('fonts/Galmuri11.woff2') format('woff2'),url('https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11.woff2') format('woff2')}
+@font-face{font-family:'Galmuri11';font-weight:700;font-display:swap;
+  src:url('fonts/Galmuri11-Bold.woff2') format('woff2'),url('https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri11-Bold.woff2') format('woff2')}
+@font-face{font-family:'Galmuri9';font-weight:400;font-display:swap;
+  src:url('fonts/Galmuri9.woff2') format('woff2'),url('https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri9.woff2') format('woff2')}
+
+:root{
+  --sky:#5CC2FF;--sky2:#7DD2FF;--navy:#3A7AA6;--navy2:#2F6A92;--ink:#1E4A6B;
+  --l1:#8FD4FF;--l2:#C8EBFF;--l3:#DDF2FF;--l4:#EAF7FF;--l5:#F5FBFF;
+  --font:'Galmuri11','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'Galmuri9','Galmuri11',monospace;
+  --line:#2F5F8F;--txt:#143A60;--sub:#5A7895;--soft:#B7D7F0;--warn:#C9607E;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{min-height:100%;background:#DDF2FF linear-gradient(170deg,#7DD2FF,#DDF2FF) no-repeat;background-size:100% 100vh}
+body{font:12px/1.6 var(--font);color:var(--txt);-webkit-font-smoothing:none;-moz-osx-font-smoothing:grayscale;min-height:100%;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.35) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.35) 2px,transparent 2px);
+  background-size:62px 62px}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{display:block;flex:none}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* snow */
+.flake{position:fixed;width:8px;height:8px;background:#fff;pointer-events:none;
+  box-shadow:8px 0 #fff,-8px 0 #fff,0 8px #fff,0 -8px #fff;opacity:.85}
+
+/* menubar */
+.menubar{position:fixed;top:0;left:0;right:0;height:32px;z-index:5;display:flex;align-items:center;gap:18px;
+  padding:0 16px;background:rgba(255,255,255,.6);border-bottom:2px solid rgba(47,95,143,.25);font-size:12px;color:var(--txt)}
+.menubar b{display:flex;align-items:center;gap:8px;font-weight:700}
+.menubar .sp{flex:1}
+.menubar .r{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:12px}
+
+/* window */
+.stage{min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:64px 24px 40px}
+.win{position:relative;width:100%;max-width:960px;background:#EAF6FF;border:3px solid var(--line);border-radius:22px;
+  box-shadow:0 8px 0 var(--line),0 30px 60px rgba(30,70,120,.25);overflow:hidden;display:flex;flex-direction:column}
+.ttl{height:46px;flex:none;background:linear-gradient(#8CC8F2,#5EAEEA);border-bottom:3px solid var(--line);
+  display:flex;align-items:center;gap:10px;padding:0 12px 0 18px;color:#fff;font-weight:700;font-size:18px;text-shadow:0 2px 0 #2F6FB0}
+.ttl .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl .tb{width:28px;height:28px;border-radius:9px;background:#fff;border:2px solid var(--line);color:var(--line);
+  display:flex;align-items:center;justify-content:center;text-shadow:none}
+.ttl .tb svg{width:14px;height:14px}
+
+.tabs{display:flex;gap:8px;padding:14px 18px 0;flex:none;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{display:flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:2px solid var(--line);border-radius:10px;
+  background:#BFE3FB;color:#3A6A92;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:#fff;color:var(--txt)}
+
+.k{font-family:var(--mono);font-size:10px;background:#143A60;color:#8FE3FF;border-radius:6px;padding:1px 7px;white-space:nowrap;flex:none}
+
+.body{padding:14px 18px 18px;flex:1;min-height:0}
+.pane{display:none;flex-direction:column;gap:12px}
+.pane.on{display:flex}
+
+.card{background:#fff;border:2px solid var(--soft);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h3{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--txt)}
+.card h3 .sp{flex:1}
+.card h3 .cnt{font-family:var(--mono);font-size:10px;font-weight:400;color:#7F9DB8}
+.hint{font-family:var(--mono);font-size:10px;color:var(--sub);line-height:1.6}
+
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1;min-width:140px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+input[type=text],input[type=password],input[type=url],input[type=number],select{height:40px;border:2px solid var(--line);border-radius:11px;
+  padding:0 12px;font-size:12px;background:#fff;width:100%;outline:none}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%232F5F8F' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+textarea{width:100%;min-height:150px;resize:vertical;border:2px solid #9FCDF2;border-radius:11px;padding:10px 12px;
+  font-size:12px;line-height:1.7;background:#F6FBFF;outline:none}
+textarea:focus,input:focus,select:focus{border-color:#3A8EDB}
+label.chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px}
+label.chk input{appearance:none;-webkit-appearance:none;width:18px;height:18px;border:2px solid var(--line);border-radius:5px;background:#fff;flex:none;display:grid;place-content:center}
+label.chk input:checked{background:#3A8EDB}
+label.chk input:checked:after{content:"";width:8px;height:4px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:11px;
+  border:2px solid #23679F;background:#3A8EDB;color:#fff;font-weight:700;font-size:12px;box-shadow:0 3px 0 #23679F;cursor:pointer;white-space:nowrap}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #23679F}
+.btn.w{background:#fff;color:#3A6A92;border-color:#9FCDF2;box-shadow:none}
+.btn.w:active{transform:none}
+.btn.ic-only{width:40px;padding:0}
+.btn.del{background:#fff;color:var(--warn);border-color:#E3A9BB;box-shadow:none}
+.btn.big{height:48px;font-size:18px;width:100%}
+.btn[disabled]{opacity:.55;cursor:default}
+
+.bar{height:16px;border:2px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;display:none}
+.bar.on{display:block}
+.bar i{display:block;height:100%;width:0;transition:width .4s;
+  background:repeating-linear-gradient(-45deg,#5EAEEA 0 10px,#8CC8F2 10px 20px);background-size:28px 28px;animation:slide 1s linear infinite}
+@keyframes slide{to{background-position:28px 0}}
+
+/* status line */
+.stline{display:none;align-items:center;justify-content:center;gap:8px;font-size:12px;color:#3A6A92;text-align:center}
+.stline.on{display:flex}
+.dots{display:inline-flex;gap:4px}
+.dots i{width:5px;height:5px;background:#5EAEEA;border-radius:50%;animation:hop 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}}
+
+.res{min-height:280px;background:#fff}
+.miss{display:flex;flex-direction:column;gap:6px}
+.miss label{align-items:flex-start;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:8px 10px}
+.miss label input{margin-top:1px}
+.miss .why{display:block;font-family:var(--mono);font-size:10px;color:var(--sub)}
+
+.pins{display:flex;flex-direction:column;gap:6px}
+.pin{display:flex;gap:8px;align-items:flex-start;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:8px 8px 8px 12px}
+.pin span{flex:1;white-space:pre-wrap;word-break:break-word;padding-top:2px}
+.pin button{width:28px;height:28px;border-radius:8px;border:2px solid #E3A9BB;background:#fff;color:var(--warn);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.pin button svg{width:12px;height:12px}
+.empty{font-family:var(--mono);font-size:10px;color:#7F9DB8;text-align:center;padding:14px 0}
+
+.status{display:flex;align-items:center;gap:12px;height:30px;padding:0 18px;border-top:2px solid var(--soft);background:#F6FBFF;
+  font-family:var(--mono);font-size:10px;color:#3A6A92;flex:none}
+.status .sp{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:20;
+  display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--line);border-radius:14px;box-shadow:0 6px 0 var(--line);
+  padding:10px 16px;transition:.25s;max-width:calc(100vw - 32px);font-size:12px;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:700px){
+  .menubar,.flake{display:none}
+  .stage{padding:0;min-height:100dvh}
+  .win{max-width:none;min-height:100dvh;border:0;border-radius:0;box-shadow:none}
+  .ttl{padding:0 10px 0 14px;padding-top:env(safe-area-inset-top);height:calc(46px + env(safe-area-inset-top))}
+  .ttl .tb.d{display:none}
+  .tabs{padding:12px 14px 0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .tabs button{flex-direction:column;justify-content:center;height:52px;padding:0 2px;gap:3px;font-size:12px}
+  .body{padding:12px 14px 14px}
+  .grid2{grid-template-columns:1fr}
+  .status{padding:0 14px calc(env(safe-area-inset-bottom));height:calc(30px + env(safe-area-inset-bottom))}
+  .hide-m{display:none}
+}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{display:flex;align-items:center;justify-content:center;height:40px;white-space:pre;border:2px solid var(--line);border-radius:10px;background:#BFE3FB;color:#3A6A92;font-weight:700;font-size:12px;cursor:pointer;padding:0 6px}
+.seg .dot{font-style:normal}
+.seg button.on{background:#3A8EDB;color:#fff;border-color:#23679F;box-shadow:0 3px 0 #23679F}
+.grid3{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{height:32px;padding:0 12px;border:2px solid #9FCDF2;border-radius:9px;background:#fff;color:#3A6A92;font-size:12px;font-weight:700;cursor:pointer}
+.chips button.on{border-color:var(--line);background:#DDF2FF;color:var(--txt)}
+details.more{border:2px dashed #B7D7F0;border-radius:11px;padding:8px 12px}
+details.more summary{cursor:pointer;font-weight:700;color:#3A6A92;list-style:none;display:flex;align-items:center;gap:6px}
+details.more summary::-webkit-details-marker{display:none}
+details.more[open] summary{margin-bottom:8px}
+details.more textarea{min-height:110px}
+.stats{display:flex;flex-wrap:wrap;gap:6px}
+.stat{font-family:var(--mono);font-size:10px;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:8px;padding:2px 8px;color:#3A6A92;white-space:nowrap}
+.stat b{color:var(--txt)}
+.parts{display:flex;flex-direction:column;gap:8px}
+.parts:empty{display:none}
+.part{display:flex;align-items:center;gap:8px;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:6px 6px 6px 12px}
+.part span{flex:1;font-family:var(--mono);font-size:10px;color:#3A6A92}
+.part .btn{height:32px}
+.opt{display:flex;flex-direction:column;gap:6px;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:8px 10px}
+.opt .q{font-size:12px;word-break:break-word}
+.opt .why{font-family:var(--mono);font-size:10px;color:var(--sub)}
+.opt .save{font-family:var(--mono);font-size:10px;color:#3A8EDB;white-space:nowrap}
+.opt del{color:var(--warn);text-decoration:line-through}
+.opt ins{color:#23679F;text-decoration:none;font-weight:700}
+.radios{display:flex;gap:12px;flex-wrap:wrap}
+label.rad{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px}
+label.rad input{appearance:none;-webkit-appearance:none;width:16px;height:16px;border:2px solid var(--line);border-radius:50%;background:#fff;flex:none}
+label.rad input:checked{background:#3A8EDB;box-shadow:inset 0 0 0 3px #fff}
+.hist{display:flex;flex-direction:column;gap:8px}
+.hrow{background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
+.hrow .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px}
+.hrow .meta .sp{flex:1}
+.hrow .btns{display:flex;gap:6px;flex-wrap:wrap}
+.hrow .btns .btn{height:32px;padding:0 10px}
+.diff{font-family:var(--mono);font-size:10px;line-height:1.7;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;background:#F6FBFF;border:2px solid #DDEEFB;border-radius:10px;padding:8px 10px}
+.diff .a{color:#23679F}.diff .r{color:var(--warn)}.diff .s{color:#9FB8CC}
+.guide p,.guide li{font-size:12px;line-height:1.8}
+.guide ul{padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.guide .k{display:inline-block}
+.notice{background:#fff;border:2px solid var(--warn);color:var(--warn);border-radius:11px;padding:8px 12px;font-size:12px;text-align:center}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.rt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border:2px solid transparent;border-radius:14px;background:none;cursor:pointer;text-align:center;min-width:0;font:inherit;color:inherit}
+.rt:hover{background:#F6FBFF}
+.rt.on{border-color:#9FCDF2;background:#EAF6FF}
+.rt .ico{width:52px;height:52px;border-radius:14px;background:#C8EBFF;border:2px solid var(--line);box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:var(--txt);line-height:1}
+.rt.cur .ico{background:#3A8EDB;color:#fff}
+.rt .nm{font-size:12px;font-weight:700;color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt .mt{font-family:var(--mono);font-size:10px;color:#7F9DB8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt.add .ico{background:#fff;border-style:dashed;box-shadow:none;color:#3A8EDB}
+.rt.add .ico svg{width:24px;height:24px}
+.gauge{height:14px;border:2px solid var(--line);border-radius:7px;background:#fff;overflow:hidden}
+.gauge i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,#5EAEEA 0 10px,#8CC8F2 10px 20px)}
+.sect{font-size:18px;font-weight:700;color:var(--txt);text-align:center;margin-top:12px}
+@media (max-width:700px){
+  .rooms{grid-template-columns:repeat(3,1fr);gap:6px}
+  .acts{display:grid;grid-template-columns:1fr 1fr}
+  .acts > button:last-of-type:nth-of-type(odd){grid-column:1/-1}
+  .seg button{flex-direction:column;height:52px;line-height:1.4;gap:2px}
+  .seg .dot{display:none}
+  .grid3{grid-template-columns:1fr}
+}
+</style>
+
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-tpl" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v12H8z"/><path d="M4 16V4h12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 18h12"/></symbol>
+  <symbol id="i-sq" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 16 16"><path d="M6 0h4v4h-4zM6 12h4v4h-4zM0 6h4v4H0zM12 6h4v4h-4zM6 6h4v4H6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h7a2 2 0 012 2v14a2 2 0 00-2-2H4zM20 4h-7a2 2 0 00-2 2v14a2 2 0 012-2h7z"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M14 4l6 6M12 6l6 6-7 7H5v-6z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 7.5L20 18M8.5 16.5L20 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+  <symbol id="i-dup" viewBox="0 0 24 24"><path d="M8 8h12v12H8z"/><path d="M4 16V4h12"/><path d="M14 11v6M11 14h6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/></symbol>
+</svg>
+
+<div class="menubar">
+  <b><svg class="ic" style="color:#3A8EDB"><use href="#i-snow"/></svg>CODE OS</b>
+  <span>파일</span><span>편집</span><span>보기</span>
+  <span class="sp"></span>
+  <span class="r"><span id="clock">--:--</span></span>
+</div>
+
+<i class="flake" style="top:120px;left:6%"></i>
+<i class="flake" style="top:420px;left:3%"></i>
+<i class="flake" style="top:220px;right:5%"></i>
+<i class="flake" style="top:560px;right:8%"></i>
+
+<div class="stage">
+<div class="win">
+  <div class="ttl">
+    <svg class="ic" style="width:18px;height:18px"><use href="#i-file"/></svg>
+    <span class="name">memory.exe — Code Navigator</span>
+    <span class="tb d"><svg class="ic"><use href="#i-min"/></svg></span>
+    <span class="tb d"><svg class="ic"><use href="#i-sq"/></svg></span>
+    <span class="tb"><svg class="ic"><use href="#i-x"/></svg></span>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-t="rooms" class="on"><svg class="ic"><use href="#i-grid"/></svg>방</button>
+    <button data-t="run"><svg class="ic"><use href="#i-play"/></svg>작업</button>
+    <button data-t="pin"><svg class="ic"><use href="#i-pin"/></svg>고정 서사</button>
+    <button data-t="his"><svg class="ic"><use href="#i-clock"/></svg>기록</button>
+    <button data-t="set"><svg class="ic"><use href="#i-gear"/></svg>설정</button>
+  </div>
+
+  <div class="body">
+
+    <!-- ===== ROOMS ===== -->
+    <section class="pane on" data-p="rooms">
+      <div class="card">
+        <h3>방 목록<span class="sp"></span><span class="cnt" id="roomCnt"></span></h3>
+        <p class="hint">char(NPC)마다 방을 하나씩 만들어 쓰세요. 장기기억, 고정 서사, 약어, 작업 기록이 방마다 따로 저장됩니다.</p>
+        <div class="row">
+          <input type="text" id="roomSearch" class="grow" placeholder="방 이름, user, char, 메모로 찾기">
+          <select id="roomSort" style="width:auto;min-width:130px">
+            <option value="used">최근 사용순</option><option value="name">이름순</option><option value="created">만든 순</option>
+          </select>
+        </div>
+        <div class="rooms" id="roomGrid"></div>
+      </div>
+
+      <div class="card" id="roomDetail">
+        <h3>선택한 방<span class="sp"></span><span class="k" id="roomCurBadge">사용 중</span></h3>
+        <input type="text" id="roomName" placeholder="방 이름" maxlength="40">
+        <div class="grid2">
+          <input type="text" id="roomUser" placeholder="user (PC) 이름" maxlength="60">
+          <input type="text" id="roomChar" placeholder="char (NPC) 이름" maxlength="60">
+        </div>
+        <textarea id="roomMemo" style="min-height:80px" placeholder="메모 (플랫폼, 채팅방 링크 등)"></textarea>
+        <div class="stats" id="roomStats"></div>
+        <div class="row acts" style="justify-content:center">
+          <button class="btn" id="roomOpen"><svg class="ic"><use href="#i-play"/></svg>이 방에서 작업</button>
+          <button class="btn w" id="roomDup"><svg class="ic"><use href="#i-dup"/></svg>복제</button>
+          <button class="btn w" id="roomExp"><svg class="ic"><use href="#i-down"/></svg>내보내기</button>
+          <button class="btn del" id="roomDel"><svg class="ic"><use href="#i-trash"/></svg>삭제</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>방 가져오기 · 저장 공간</h3>
+        <p class="hint">다른 기기에서 내보낸 방 파일이나 전체 백업 파일을 넣으면 지금 방은 그대로 두고 방만 추가합니다.</p>
+        <div class="row" style="justify-content:center">
+          <button class="btn w" id="roomImp"><svg class="ic"><use href="#i-up"/></svg>방 가져오기</button>
+          <input type="file" id="roomImpFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="gauge"><i id="storeBar"></i></div>
+        <div class="stats" id="storeStats"></div>
+      </div>
+    </section>
+
+    <!-- ===== RUN ===== -->
+    <section class="pane" data-p="run">
+      <div class="notice" id="noServer" hidden>서버가 아직 연결되지 않았습니다. index.html의 API_URL을 설정하세요.</div>
+
+      <div class="card">
+        <h3>방 · 모델</h3>
+        <div class="row">
+          <select id="room" class="grow"></select>
+          <button class="btn w" id="roomManage"><svg class="ic"><use href="#i-grid"/></svg>방 관리</button>
+        </div>
+        <div class="grid3">
+          <select id="model"></select>
+          <select id="lang"></select>
+        </div>
+        <p class="hint" id="modelNote" hidden>Claude Opus 5.5는 하루 사용 횟수가 따로, 더 적게 제한됩니다. 다 쓰면 Gemini 모델로 바꿔서 이용하세요.</p>
+      </div>
+
+      <div class="card">
+        <h3>작업 종류</h3>
+        <div class="seg" id="seg">
+          <button data-m="lt"><span>장기기억</span><i class="dot"> </i><span>정리</span></button>
+          <button data-m="st"><span>단기기억</span><i class="dot"> </i><span>변환</span></button>
+          <button data-m="ps"><span>페르소나</span><i class="dot"> · </i><span>유저노트</span></button>
+        </div>
+        <p class="hint" id="modeHint"></p>
+      </div>
+
+      <!-- LT -->
+      <div class="mp grid2" data-mp="lt">
+        <div class="card">
+          <h3>이전 장기기억<span class="sp"></span><span class="cnt" id="ltPrevCnt"></span></h3>
+          <textarea id="ltPrev" placeholder="처음이면 비워 두세요. 정리 결과가 다음부터 자동으로 들어갑니다."></textarea>
+          <div class="row"><button class="btn w" id="ltUndo"><svg class="ic"><use href="#i-undo"/></svg>이전 버전으로</button></div>
+        </div>
+        <div class="card">
+          <h3>새 대화 기록<span class="sp"></span><span class="cnt" id="ltLogCnt"></span></h3>
+          <textarea id="ltLog" placeholder="지난 정리 이후의 대화나 장기기억을 붙여 넣으세요. 비워 두면 이전 장기기억만 다시 정리합니다."></textarea>
+          <div class="row">
+            <button class="btn w" data-load="ltLog"><svg class="ic"><use href="#i-up"/></svg>파일</button>
+            <button class="btn w" data-clean="ltLog"><svg class="ic"><use href="#i-broom"/></svg>기록 다듬기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ST -->
+      <div class="mp" data-mp="st">
+        <div class="card">
+          <h3>단기기억 원문<span class="sp"></span><span class="cnt" id="stInCnt"></span></h3>
+          <textarea id="stIn" placeholder="플랫폼에서 복사한 단기기억(요약 메모리)을 붙여 넣으세요."></textarea>
+          <div class="row">
+            <button class="btn w" data-load="stIn"><svg class="ic"><use href="#i-up"/></svg>파일</button>
+            <button class="btn w" data-clean="stIn"><svg class="ic"><use href="#i-broom"/></svg>기록 다듬기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PS -->
+      <div class="mp" data-mp="ps">
+        <div class="card">
+          <h3>페르소나 · 유저노트 · 설정 원문<span class="sp"></span><span class="cnt" id="psInCnt"></span></h3>
+          <textarea id="psIn" placeholder="한국어 페르소나, 유저노트, 캐릭터 설정을 붙여 넣으세요. 내용은 그대로 두고 영어 메모식으로 압축합니다."></textarea>
+          <div class="row">
+            <button class="btn w" data-load="psIn"><svg class="ic"><use href="#i-up"/></svg>파일</button>
+            <button class="btn w" data-clean="psIn"><svg class="ic"><use href="#i-broom"/></svg>기록 다듬기</button>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn big" id="go"><svg class="ic" style="width:18px;height:18px"><use href="#i-play"/></svg><span id="goLabel">정리 시작</span></button>
+      <div class="bar" id="bar"><i></i></div>
+      <div class="stline" id="stline"><span id="stlineMsg"></span><span class="dots"><i></i><i></i><i></i></span></div>
+
+      <div id="results" style="display:flex;flex-direction:column;gap:12px"></div>
+    </section>
+
+    <!-- ===== PIN ===== -->
+    <section class="pane" data-p="pin">
+      <div class="card">
+        <h3>고정 서사 · 절대 삭제 금지</h3>
+        <p class="hint">첫 만남, 고백, 사귄 날처럼 절대 빠지면 안 되는 내용만 적으세요. 장기기억 정리 때마다 반드시 남깁니다. 이 방에만 적용됩니다.</p>
+        <div class="row">
+          <input type="text" id="pinIn" class="grow" placeholder="예) Feb 26 Motegi: first meeting, he'd just been slapped">
+          <button class="btn" id="pinAdd"><svg class="ic"><use href="#i-plus"/></svg>추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>목록<span class="sp"></span><span class="cnt" id="pinCnt"></span></h3>
+        <div class="pins" id="pins"></div>
+      </div>
+      <div class="card">
+        <h3>핵심 서사 추천</h3>
+        <p class="hint">저장된 장기기억에서 꼭 지켜야 할 사건을 골라 줍니다. 마음에 드는 것만 체크해서 추가하세요.</p>
+        <div class="row"><button class="btn w" id="pinSuggest"><svg class="ic"><use href="#i-search"/></svg>추천받기</button></div>
+        <div class="miss" id="pinSugList"></div>
+        <div class="row" id="pinSugBtns" hidden><button class="btn" id="pinSugAdd"><svg class="ic"><use href="#i-plus"/></svg>선택 항목 추가</button></div>
+      </div>
+    </section>
+
+    <!-- ===== HISTORY ===== -->
+    <section class="pane" data-p="his">
+      <div class="card">
+        <h3>작업 기록<span class="sp"></span><span class="cnt" id="hisCnt"></span></h3>
+        <p class="hint">이 방에서 만든 결과가 설정한 개수만큼 저장됩니다. 장기기억 정리 결과는 복원하거나 지금 버전과 비교할 수 있습니다.</p>
+        <div class="hist" id="hist"></div>
+      </div>
+      <div class="card" id="diffCard" hidden>
+        <h3>비교<span class="sp"></span><span class="cnt" id="diffInfo"></span></h3>
+        <div class="diff" id="diff"></div>
+      </div>
+    </section>
+
+    <!-- ===== SETTINGS ===== -->
+    <section class="pane" data-p="set">
+      <div class="card">
+        <h3>이 방 설정</h3>
+        <p class="hint">결과 언어는 작업 탭에서 바꿀 수 있습니다. 토큰을 아끼려면 영어를 추천합니다.</p>
+        <div class="grid2">
+          <div class="card" style="border-style:dashed">
+            <h3>장기기억 글자 수 (공백 포함)</h3>
+            <input type="number" id="ltLimit" min="500" max="50000" step="500">
+            <div class="chips" id="ltChips"></div>
+          </div>
+          <div class="card" style="border-style:dashed">
+            <h3>단기 · 페르소나 · 유저노트 글자 수</h3>
+            <input type="number" id="otherLimit" min="0" max="50000" step="100">
+            <p class="hint">0이면 제한 없음. 플랫폼 칸 제한이 있으면 그 숫자를 넣으세요.</p>
+          </div>
+        </div>
+        <h3>약어 (Abbreviation)</h3>
+        <textarea id="abbr" style="min-height:90px" placeholder="한 줄에 하나씩&#10;Romy Summers (user) = R&#10;Nick Blackwood (char) = N"></textarea>
+        <label class="chk"><input type="checkbox" id="abbrLt">장기기억 정리에도 약어 쓰기</label>
+      </div>
+
+      <div class="card">
+        <h3>공통 옵션</h3>
+        <div class="grid2">
+          <div class="opt">
+            <span class="q">글자 수를 넘으면</span>
+            <div class="radios">
+              <label class="rad"><input type="radio" name="ovf" value="ask">뺄 후보 보여주기</label>
+              <label class="rad"><input type="radio" name="ovf" value="auto">자동으로 줄이기</label>
+            </div>
+          </div>
+          <div class="opt">
+            <span class="q">실패하면 다른 모델로 한 번 더</span>
+            <select id="fallback"></select>
+          </div>
+          <div class="opt">
+            <span class="q">나눠 복사 · 칸당 글자 수</span>
+            <input type="number" id="splitSize" min="0" max="50000" step="100">
+            <span class="why">0이면 안 나눔. 플랫폼 입력칸이 작을 때 씁니다.</span>
+          </div>
+          <div class="opt">
+            <span class="q">긴 기록 나눠 처리 · 기준 글자 수</span>
+            <input type="number" id="chunkSize" min="20000" max="800000" step="10000">
+            <span class="why">새 기록이 이보다 길면 여러 번에 나눠 이어서 정리합니다.</span>
+          </div>
+        </div>
+        <div class="opt">
+          <span class="q">방마다 작업 기록 보관 개수</span>
+          <select id="histCap"><option value="10">10개</option><option value="30">30개</option><option value="50">50개</option></select>
+        </div>
+        <label class="chk"><input type="checkbox" id="autoMiss">장기기억 정리 후 빠진 항목 자동 검사</label>
+        <label class="chk"><input type="checkbox" id="autoCount">결과 나오면 토큰 수 자동 계산</label>
+      </div>
+
+      <div class="card">
+        <h3>데이터</h3>
+        <div class="stats" id="usage"></div>
+        <p class="hint">모든 데이터는 이 브라우저 안에 저장됩니다. 기기를 바꾸거나 사이트 데이터를 지우기 전에 백업하세요.</p>
+        <div class="row acts">
+          <button class="btn w" id="exp"><svg class="ic"><use href="#i-down"/></svg>백업 내보내기</button>
+          <button class="btn w" id="imp"><svg class="ic"><use href="#i-up"/></svg>백업 불러오기</button>
+          <button class="btn del" id="usageReset"><svg class="ic"><use href="#i-redo"/></svg>사용량 초기화</button>
+          <input type="file" id="impFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== GUIDE ===== -->
+    <section class="pane guide" data-p="set" style="margin-top:12px">
+      <div class="sect">가이드</div>
+      <div class="card">
+        <h3>토큰 계산기</h3>
+        <p class="hint">아무 글이나 넣고 토큰 수를 확인하세요. 한국어와 영어 버전을 각각 넣어 보면 차이를 바로 볼 수 있습니다. (Gemini 기준, 플랫폼마다 조금 다를 수 있음)</p>
+        <textarea id="tcIn" style="min-height:120px"></textarea>
+        <div class="row">
+          <button class="btn" id="tcGo"><svg class="ic"><use href="#i-search"/></svg>계산</button>
+          <div class="stats" id="tcOut"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>작업 종류별 쓰는 법</h3>
+        <ul>
+          <li><b>장기기억 정리</b>: 이전 장기기억과 새 기록을 합쳐 다시 정리합니다. 결과가 다음 정리의 "이전 장기기억"이 됩니다.</li>
+          <li><b>단기기억 변환</b>: 플랫폼 단기기억을 짧은 영어 메모로 바꿉니다. 글자 수는 늘어도(한국어 300자 → 영어 600~700자 정도) 토큰은 줄어듭니다.</li>
+          <li><b>페르소나 · 유저노트</b>: 페르소나, 유저노트, 캐릭터 설정을 정보 그대로 두고 영어 메모식으로 압축합니다.</li>
+          <li>번역 결과에서 <b>애매한 부분 확인</b>을 누르면 뉘앙스가 갈릴 수 있는 곳을 두 가지 버전으로 보여 줍니다. 원하는 쪽을 골라 반영하세요.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <div class="status"><span class="sp" id="st">대기 중</span><span id="stRight" class="hide-m"></span></div>
+</div>
+</div>
+
+<input type="file" id="fileIn" accept=".txt,.md,text/plain" hidden>
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+<script>
+'use strict';
+/* ================= 관리자 설정 (사이트 주인만 수정) ================= */
+const API_URL = 'https://memory-api.YOUR-ACCOUNT.workers.dev';   // Cloudflare Worker 주소
+const MODELS = [
+  { id: 'gemini-2.5-pro',   name: 'Gemini 2.5 Pro' },
+  { id: 'gemini-3.5-flash', name: 'Gemini 3.5 Flash' },
+  { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash' },
+  { id: 'gemini-4-neon',    name: 'Gemini 4 Neon' },
+  { id: 'gemini-4-argon',   name: 'Gemini 4 Argon' },
+  { id: 'gemini-4-carbon',  name: 'Gemini 4 Carbon' },
+  { id: 'claude-opus-5-5',  name: 'Claude Opus 5.5', limited: true }   // 워커 변수 ENABLE_CLAUDE=true 필요 · 하루 횟수 별도 제한
+];
+const DEFAULT_MODEL = 'gemini-4-argon';
+/* ================================================================== */
+
+const LANGS = {
+  English: { ko: '영어', en: 'English', label: '영어 (토큰 절약 추천)' },
+  Korean:  { ko: '한국어', en: 'Korean', label: '한국어' },
+  Chinese: { ko: '중국어', en: 'Simplified Chinese', label: '중국어' }
+};
+const MODES = {
+  lt: { name: '장기기억 정리', go: '장기기억 정리 시작', hint: '이전 장기기억과 새 기록을 합쳐 양식대로 다시 정리합니다. 고정 서사는 반드시 남깁니다.' },
+  st: { name: '단기기억 변환', go: '단기기억 변환', hint: '플랫폼의 단기기억을 짧은 영어 메모로 바꿔 토큰을 줄입니다. 장소가 바뀐 것과 사건 흐름(행동과 그 결과)을 한 줄씩 정리하고, 감정선은 유지합니다.' },
+  ps: { name: '페르소나 · 유저노트', go: '페르소나 · 유저노트 압축', hint: '페르소나, 유저노트, 캐릭터 설정을 정보 손실 없이 메모식으로 압축합니다.' }
+};
+
+const TPL = {
+  ltCmd: '*OOC: 장기기억을 손보고 싶어. llm 기억상 손실 없게 핵심 내용만 추려 정리해 {언어}로 바꿔줘. 마크다운 없이 {글자수}자 이내로 반드시 {글자수}자 이내여야함.*',
+  ltTpl:
+`1. 핵심 관계성 및 심리 기제
+
+ - 표면적 관계: (예: 비즈니스 파트너, 티격태격하는 소꿉친구 등 대외적 관계)
+ - 캐릭터 내면 심리:
+  - [심경 변화를 부른 핵심 계기]: (해당 사건으로 인한 심리 변화와 본심)
+  - [심경 변화를 부른 핵심 계기]: (해당 사건으로 인한 심리 변화와 본심)
+
+2. 주요 서사 타임라인 (시간순 정렬)
+
+ - [구체적인 사건명 1]: (발생 배경, 전개 과정, 결과 요약)
+ - [구체적인 사건명 2]: (발생 배경, 전개 과정, 결과 요약)
+
+3. 핵심 갈등 및 트리거 포인트
+
+ - [갈등 원인 / 지뢰 요소]: (갈등이 터지는 조건 및 캐릭터의 반응 양상)
+
+4. 상징적 오브제 및 애착 소품 (해당 사항 없을 시 생략 가능)
+
+ - [소품/오브제 이름]: (두 사람 사이에서의 의미 및 얽힌 에피소드)
+
+5. 둘만의 고유 언어 or 시그니처 대사 (해당 사항 없을 시 생략 가능)
+
+ - "[시그니처 대사/애칭]": (사용 맥락 및 그 대사가 갖는 의미)`,
+  st:
+`아래 단기기억을 지시에 따라 {언어}로 번역해줘.
+Location: 과거 위치 -> 현재 위치
+Event: 사건을 시간순으로 정리
+→ : 행동에 따른 결과나 다음 전개
++ : 함께 일어난 행동이나 병렬 정보
+( ) : 이유, 관계, 부가 설명
+각 줄 앞의 - : 사건 단위 구분
+영문 키워드·화살표식으로, 사건과 감정선 유지해서 압축 요약해줘. 각 줄은 하이픈(-)으로 써줘.
+
+예시
+Location=Private jet → LA airport
+Event:
+- Sera playfully traces heart on Peter's chest → notices his racing heartbeat → Peter flustered, responds with harsh verbal threats
+- Sera hurt → Peter awkwardly comforts her, holds her tighter + gently tells her to sleep`,
+  ps:
+`아래 페르소나 / 유저노트 / 캐릭터 설정을 {언어}로 옮겨줘.
+- 정보는 하나도 빼지 말고 문장만 압축한다.
+- 메모식으로 쓰고 관사를 빼고 w/, &, → 같은 기호를 쓴다.
+- 인물은 약어로 쓰고 he/she는 쓰지 않는다. 약어가 없으면 이름 첫 글자로 쓴다.
+- 원래 섹션 구조와 순서를 유지한다.
+- 유저노트의 날짜별 기록은 M/D: 아래에 "- 사실 한 줄" 형식으로 쓰고, 대사와 행동 같은 세부는 남긴다.
+- 성행위 장면은 중요한 대화나 사건만 남기고 "in bed", "during sex"처럼 짧게만 표시한다.
+- 없는 내용은 지어내지 않는다.`
+};
+
+const KEY = 'memexe.v2';
+const $ = id => document.getElementById(id);
+const len = s => Array.from(s || '').length;
+const fmt = n => Number(n || 0).toLocaleString('ko-KR');
+const uid = () => Math.random().toString(36).slice(2, 10);
+const manNum = n => n % 10000 === 0 ? (n / 10000) + '만' : fmt(n);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function icon(id) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'ic'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#' + id); s.appendChild(u); return s }
+function btn(label, iconId, cls, fn) { const b = el('button', 'btn' + (cls ? ' ' + cls : '')); if (iconId) b.appendChild(icon(iconId)); b.appendChild(document.createTextNode(label)); if (fn) b.onclick = fn; return b }
+
+/* ================= state ================= */
+function newRoom(name) {
+  return { id: uid(), name, userName: '', charName: '', memo: '', created: Date.now(), used: Date.now(), model: DEFAULT_MODEL, mode: 'lt', lang: 'English', ltLimit: 10000, otherLimit: 0,
+    abbr: '', abbrLt: false, pins: [], lt: '', ltBackup: '',
+    drafts: { lt: '', st: '', ps: '' }, history: [] };
+}
+const DEFAULT_OPT = { ovf: 'ask', fallback: '', splitSize: 0, chunkSize: 150000, autoMiss: true, autoCount: true, histCap: 30 };
+function normalizeRoom(r) {
+  const b = newRoom(r.name || '방');
+  const x = { ...b, ...r, drafts: { ...b.drafts, ...(r.drafts || {}) } };
+  if (!MODES[x.mode]) x.mode = 'lt';
+  x.history = (x.history || []).filter(h => h && MODES[h.mode]);
+  x.pins = Array.isArray(x.pins) ? x.pins : [];
+  return x;
+}
+function normalizeState(d) {
+  if (!d || !Array.isArray(d.rooms) || !d.rooms.length) { const r = newRoom('첫 번째 방'); d = { rooms: [r], cur: r.id } }
+  d.rooms = d.rooms.map(normalizeRoom);
+  if (!d.rooms.some(r => r.id === d.cur)) d.cur = d.rooms[0].id;
+  delete d.tpls;
+  d.opt = { ...DEFAULT_OPT, ...(d.opt || {}) };
+  d.usage = { in: 0, out: 0, runs: 0, ...(d.usage || {}) };
+  return d;
+}
+/* IndexedDB(대용량) 우선, 안 되면 localStorage */
+const DB = { name: 'memexe', store: 'kv' };
+let dbP = null;
+const db = () => dbP || (dbP = new Promise((res, rej) => {
+  const q = indexedDB.open(DB.name, 1);
+  q.onupgradeneeded = () => q.result.createObjectStore(DB.store);
+  q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+}));
+async function idbGet(k) { const d = await db(); return new Promise((res, rej) => { const q = d.transaction(DB.store).objectStore(DB.store).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) }) }
+async function idbSet(k, v) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(DB.store, 'readwrite'); t.objectStore(DB.store).put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error) }) }
+async function loadState() {
+  try { const v = await idbGet('state'); if (v) return v } catch {}
+  try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) return v } catch {}
+  return null;
+}
+let S = null, useLS = false;
+const room = () => S.rooms.find(r => r.id === S.cur) || S.rooms[0];
+async function save() {
+  if (!S) return;
+  const snap = JSON.stringify(S);
+  if (!useLS) {
+    try { await idbSet('state', JSON.parse(snap)); try { localStorage.removeItem(KEY) } catch {} return }
+    catch { useLS = true }
+  }
+  try { localStorage.setItem(KEY, snap) }
+  catch { toast('저장 공간이 가득 찼습니다. 기록 보관 개수를 줄이거나 안 쓰는 방을 내보낸 뒤 지우세요') }
+}
+let saveT; const lazySave = () => { clearTimeout(saveT); saveT = setTimeout(save, 400) };
+
+/* ================= ui helpers ================= */
+let toastT;
+function toast(m) { $('toastMsg').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800) }
+function say(m, busy) { $('st').textContent = m; $('stlineMsg').textContent = m; $('stline').classList.toggle('on', !!busy) }
+function progress(p) {
+  const bar = $('bar');
+  if (p == null) { bar.classList.remove('on'); bar.firstElementChild.style.width = '0'; return }
+  bar.classList.add('on'); bar.firstElementChild.style.width = p + '%';
+}
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/plain;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+async function copyText(t, ta) {
+  try { await navigator.clipboard.writeText(t) }
+  catch { if (ta) { ta.select(); document.execCommand('copy') } }
+  toast('복사됨 · ' + fmt(len(t)) + '자');
+}
+function estTokens(t) {
+  let cjk = 0, other = 0;
+  for (const ch of t || '') { if (/[ᄀ-ᇿ㄰-㆏가-힯぀-ヿ一-鿿]/.test(ch)) cjk++; else other++ }
+  return Math.round(cjk * 1.1 + other / 4);
+}
+const limitOf = (r, mode) => mode === 'lt' ? r.ltLimit : (r.otherLimit || 0);
+const fill = (t, r, mode) => t.replace(/\{언어\}/g, LANGS[r.lang].ko).replace(/\{글자수\}/g, manNum(limitOf(r, mode) || r.ltLimit));
+
+/* ================= render ================= */
+function fillSelect(sel, items, val) { sel.innerHTML = ''; items.forEach(([v, t]) => { const o = el('option', null, t); o.value = v; sel.appendChild(o) }); if (val != null) sel.value = val }
+function renderRooms() { fillSelect($('room'), S.rooms.map(r => [r.id, r.name]), S.cur) }
+function renderRoom() {
+  const r = room();
+  fillSelect($('model'), MODELS.map(m => [m.id, m.name]), MODELS.some(m => m.id === r.model) ? r.model : DEFAULT_MODEL);
+  fillSelect($('lang'), Object.entries(LANGS).map(([k, v]) => [k, '결과: ' + v.label]), r.lang);
+  $('ltPrev').value = r.lt; $('ltLog').value = r.drafts.lt;
+  $('stIn').value = r.drafts.st; $('psIn').value = r.drafts.ps;
+  $('ltLimit').value = r.ltLimit; $('otherLimit').value = r.otherLimit; $('abbr').value = r.abbr; $('abbrLt').checked = r.abbrLt;
+  renderChips(); renderMode(); renderPins(); renderHistory(); counts(); clearResults();
+}
+function renderMode() {
+  const r = room();
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.m === r.mode));
+  document.querySelectorAll('.mp').forEach(p => p.style.display = p.dataset.mp === r.mode ? '' : 'none');
+  $('modeHint').textContent = MODES[r.mode].hint;
+  $('goLabel').textContent = MODES[r.mode].go;
+  $('stRight').textContent = (MODELS.find(m => m.id === r.model) || {}).name + ' · ' + LANGS[r.lang].ko;
+  $('modelNote').hidden = !(MODELS.find(m => m.id === r.model) || {}).limited;
+}
+function counts() {
+  const c = (id, out) => { const t = $(id).value; $(out).textContent = fmt(len(t)) + '자 · ≈' + fmt(estTokens(t)) + '토큰' };
+  c('ltPrev', 'ltPrevCnt'); c('ltLog', 'ltLogCnt'); c('stIn', 'stInCnt'); c('psIn', 'psInCnt');
+}
+function renderChips() {
+  const box = $('ltChips'); box.innerHTML = ''; const r = room();
+  [3000, 5000, 8000, 10000, 15000].forEach(n => {
+    const b = el('button', n === r.ltLimit ? 'on' : '', fmt(n));
+    b.onclick = () => { r.ltLimit = n; $('ltLimit').value = n; save(); renderChips() };
+    box.appendChild(b);
+  });
+}
+function renderPins() {
+  const r = room(), box = $('pins'); box.innerHTML = '';
+  $('pinCnt').textContent = r.pins.length + '개';
+  if (!r.pins.length) { box.appendChild(el('div', 'empty', '아직 없음')); return }
+  r.pins.forEach((p, i) => {
+    const d = el('div', 'pin'); d.appendChild(el('span', null, p));
+    const b = el('button'); b.title = '삭제'; b.appendChild(icon('i-x'));
+    b.onclick = () => { r.pins.splice(i, 1); save(); renderPins() };
+    d.appendChild(b); box.appendChild(d);
+  });
+}
+function renderSettings() {
+  document.querySelectorAll('input[name=ovf]').forEach(x => x.checked = x.value === S.opt.ovf);
+  fillSelect($('fallback'), [['', '사용 안 함'], ...MODELS.map(m => [m.id, m.name])], S.opt.fallback);
+  $('splitSize').value = S.opt.splitSize; $('chunkSize').value = S.opt.chunkSize;
+  $('histCap').value = String(S.opt.histCap); $('autoMiss').checked = S.opt.autoMiss; $('autoCount').checked = S.opt.autoCount;
+  renderUsage();
+}
+function renderUsage() {
+  const u = $('usage'); u.innerHTML = '';
+  [['실행', fmt(S.usage.runs) + '회'], ['입력', fmt(S.usage.in) + '토큰'], ['출력', fmt(S.usage.out) + '토큰']].forEach(([a, b]) => {
+    const s = el('span', 'stat'); s.appendChild(document.createTextNode(a + ' ')); s.appendChild(el('b', null, b)); u.appendChild(s);
+  });
+}
+
+/* ================= tabs & room controls ================= */
+function openTab(t) {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.p === t));
+  if (t === 'rooms') renderRoomsPane();
+  window.scrollTo({ top: 0 });
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openTab(b.dataset.t) });
+$('seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  room().mode = b.dataset.m; save(); renderMode(); clearResults();
+});
+$('room').onchange = e => enterRoom(e.target.value, false);
+$('roomManage').onclick = () => openTab('rooms');
+$('model').onchange = e => { room().model = e.target.value; save(); renderMode() };
+$('lang').onchange = e => { room().lang = e.target.value; save(); renderMode() };
+
+/* ================= rooms pane ================= */
+let selRoom = null;
+function rel(t) {
+  if (!t) return '-';
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return '방금'; if (m < 60) return m + '분 전';
+  const h = Math.floor(m / 60); if (h < 24) return h + '시간 전';
+  const d = Math.floor(h / 24); if (d < 30) return d + '일 전';
+  const x = new Date(t); return (x.getFullYear() % 100) + '.' + (x.getMonth() + 1) + '.' + x.getDate();
+}
+const day = t => { const x = new Date(t); return x.getFullYear() + '.' + (x.getMonth() + 1) + '.' + x.getDate() };
+const kb = b => b < 1024 * 1024 ? (b / 1024).toFixed(1) + 'KB' : (b / 1024 / 1024).toFixed(2) + 'MB';
+const statAdd = box => (a, b) => { const s = el('span', 'stat'); s.appendChild(document.createTextNode(a + ' ')); s.appendChild(el('b', null, b)); box.appendChild(s) };
+function renderRoomsPane() {
+  if (!selRoom || !S.rooms.some(r => r.id === selRoom)) selRoom = S.cur;
+  const q = $('roomSearch').value.trim().toLowerCase(), sort = $('roomSort').value;
+  const list = S.rooms.filter(r => !q || [r.name, r.userName, r.charName, r.memo].join(' ').toLowerCase().includes(q));
+  list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') : sort === 'created' ? (a, b) => a.created - b.created : (a, b) => b.used - a.used);
+  $('roomCnt').textContent = S.rooms.length + '개';
+  const g = $('roomGrid'); g.innerHTML = '';
+  list.forEach(r => {
+    const t = el('button', 'rt' + (r.id === selRoom ? ' on' : '') + (r.id === S.cur ? ' cur' : ''));
+    t.appendChild(el('span', 'ico', Array.from(r.name.trim() || '?')[0]));
+    t.appendChild(el('span', 'nm', r.name));
+    t.appendChild(el('span', 'mt', rel(r.used)));
+    t.onclick = () => { selRoom = r.id; renderRoomsPane(); if (innerWidth <= 700) $('roomDetail').scrollIntoView({ behavior: 'smooth', block: 'start' }) };
+    t.ondblclick = () => enterRoom(r.id, true);
+    g.appendChild(t);
+  });
+  if (!q) {
+    const a = el('button', 'rt add'); const ic = el('span', 'ico'); ic.appendChild(icon('i-plus')); a.appendChild(ic);
+    a.appendChild(el('span', 'nm', '새 방')); a.appendChild(el('span', 'mt', 'char 추가'));
+    a.onclick = addRoom; g.appendChild(a);
+  } else if (!list.length) g.appendChild(el('div', 'empty', '찾는 방이 없습니다'));
+  renderRoomDetail(); renderStorage();
+}
+function renderRoomDetail() {
+  const r = S.rooms.find(x => x.id === selRoom); if (!r) return;
+  $('roomName').value = r.name; $('roomUser').value = r.userName; $('roomChar').value = r.charName; $('roomMemo').value = r.memo;
+  $('roomCurBadge').hidden = r.id !== S.cur;
+  const st = $('roomStats'); st.innerHTML = ''; const add = statAdd(st);
+  add('장기기억', fmt(len(r.lt)) + '자'); add('고정 서사', r.pins.length + '개'); add('기록', r.history.length + '개');
+  add('만든 날', day(r.created)); add('마지막 사용', rel(r.used)); add('용량', kb(new Blob([JSON.stringify(r)]).size));
+}
+async function renderStorage() {
+  const used = new Blob([JSON.stringify(S)]).size;
+  let quota = 0;
+  try { if (navigator.storage && navigator.storage.estimate) quota = (await navigator.storage.estimate()).quota || 0 } catch {}
+  if (useLS || !quota) quota = 5 * 1024 * 1024;
+  $('storeBar').style.width = Math.max(1, Math.min(100, used / quota * 100)) + '%';
+  const st = $('storeStats'); st.innerHTML = ''; const add = statAdd(st);
+  add('사용', kb(used)); add('허용량', quota >= 1024 ** 3 ? (quota / 1024 ** 3).toFixed(1) + 'GB' : kb(quota));
+}
+function enterRoom(id, goWork) {
+  S.cur = id; room().used = Date.now(); selRoom = id;
+  save(); renderRooms(); renderRoom();
+  if (goWork) openTab('run'); else if ($('roomGrid').offsetParent) renderRoomsPane();
+}
+function addRoom() {
+  const n = prompt('새 방 이름 (char 이름 등)', ''); if (!n || !n.trim()) return;
+  const r = newRoom(n.trim().slice(0, 40)), c = room();
+  r.lang = c.lang; r.model = c.model; r.ltLimit = c.ltLimit; r.userName = c.userName;
+  S.rooms.push(r); selRoom = r.id; save(); renderRooms(); renderRoomsPane(); toast('방을 만들었습니다');
+}
+const selR = () => S.rooms.find(x => x.id === selRoom);
+let rnT;
+$('roomSearch').oninput = renderRoomsPane;
+$('roomSort').onchange = renderRoomsPane;
+$('roomName').oninput = e => { const r = selR(); if (!r) return; r.name = e.target.value.slice(0, 40) || '이름 없음'; lazySave(); renderRooms(); clearTimeout(rnT); rnT = setTimeout(renderRoomsPane, 600) };
+$('roomUser').oninput = e => { const r = selR(); if (r) { r.userName = e.target.value.slice(0, 60); lazySave() } };
+$('roomChar').oninput = e => { const r = selR(); if (r) { r.charName = e.target.value.slice(0, 60); lazySave() } };
+$('roomMemo').oninput = e => { const r = selR(); if (r) { r.memo = e.target.value.slice(0, 2000); lazySave() } };
+$('roomOpen').onclick = () => enterRoom(selRoom, true);
+$('roomDup').onclick = () => {
+  const r = selR(); if (!r) return;
+  const c = normalizeRoom({ ...JSON.parse(JSON.stringify(r)), id: uid(), name: (r.name + ' 복사본').slice(0, 40), created: Date.now(), used: Date.now() });
+  S.rooms.push(c); selRoom = c.id; save(); renderRooms(); renderRoomsPane(); toast('복제했습니다');
+};
+$('roomExp').onclick = () => { const r = selR(); if (r) download('room-' + r.name.replace(/[\\/:*?"<>|\s]+/g, '_') + '.json', JSON.stringify({ type: 'memexe-room', v: 2, room: r }, null, 2), 'application/json') };
+$('roomDel').onclick = () => {
+  const r = selR(); if (!r) return;
+  if (S.rooms.length < 2) return toast('방은 최소 하나 있어야 합니다');
+  if (!confirm('"' + r.name + '" 방을 삭제할까요? 장기기억, 고정 서사, 기록이 모두 사라집니다. 필요하면 먼저 내보내기를 하세요')) return;
+  S.rooms = S.rooms.filter(x => x.id !== r.id);
+  if (S.cur === r.id) S.cur = S.rooms[0].id;
+  selRoom = S.cur; save(); renderRooms(); renderRoom(); renderRoomsPane(); toast('삭제했습니다');
+};
+$('roomImp').onclick = () => $('roomImpFile').click();
+$('roomImpFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const list = d.type === 'memexe-room' && d.room ? [d.room] : Array.isArray(d.rooms) ? d.rooms : null;
+    if (!list || !list.length) throw 0;
+    list.forEach(x => { const r = normalizeRoom({ ...x, id: uid() }); if (S.rooms.some(y => y.name === r.name)) r.name = (r.name + ' (가져옴)').slice(0, 40); S.rooms.push(r) });
+    save(); renderRooms(); renderRoomsPane(); toast(list.length + '개 방을 가져왔습니다');
+  } catch { toast('방 파일이나 백업 파일이 아닙니다') }
+  e.target.value = '';
+};
+
+/* inputs */
+const bindDraft = (id, key) => $(id).oninput = e => { room().drafts[key] = e.target.value; counts(); lazySave() };
+bindDraft('ltLog', 'lt'); bindDraft('stIn', 'st'); bindDraft('psIn', 'ps');
+$('ltPrev').oninput = e => { room().lt = e.target.value; counts(); lazySave() };
+$('ltUndo').onclick = () => {
+  const r = room(); if (!r.ltBackup) return toast('되돌릴 버전이 없습니다');
+  [r.lt, r.ltBackup] = [r.ltBackup, r.lt]; $('ltPrev').value = r.lt; save(); counts(); toast('이전 버전으로 바꿨습니다. 한 번 더 누르면 원래대로 돌아갑니다');
+};
+let loadTarget = null;
+document.querySelectorAll('[data-load]').forEach(b => b.onclick = () => { loadTarget = b.dataset.load; $('fileIn').click() });
+$('fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f || !loadTarget) return;
+  const t = await f.text(), ta = $(loadTarget);
+  ta.value = ta.value ? ta.value + '\n\n' + t : t; ta.dispatchEvent(new Event('input')); e.target.value = ''; toast(f.name + ' 불러옴');
+};
+function cleanText(t) {
+  return t.replace(/\r\n?/g, '\n')
+    .replace(/[​-‍﻿]/g, '')
+    .split('\n').map(l => l.replace(/[ \t]+$/g, '').replace(/[ \t]{2,}/g, ' '))
+    .filter((l, i, a) => !(l.trim() && i > 0 && l.trim() === a[i - 1].trim()))
+    .filter(l => !/^\s*\[?(오전|오후|AM|PM)?\s*\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?\]?\s*$/i.test(l))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+document.querySelectorAll('[data-clean]').forEach(b => b.onclick = () => {
+  const ta = $(b.dataset.clean), before = len(ta.value); ta.value = cleanText(ta.value); ta.dispatchEvent(new Event('input'));
+  toast('정리 완료 · ' + fmt(before - len(ta.value)) + '자 줄었습니다');
+});
+
+/* settings bindings */
+$('ltLimit').onchange = e => { const v = Math.min(50000, Math.max(500, parseInt(e.target.value) || 10000)); e.target.value = v; room().ltLimit = v; save(); renderChips() };
+$('otherLimit').onchange = e => { const v = Math.min(50000, Math.max(0, parseInt(e.target.value) || 0)); e.target.value = v; room().otherLimit = v; save() };
+$('abbr').oninput = e => { room().abbr = e.target.value; lazySave() };
+$('abbrLt').onchange = e => { room().abbrLt = e.target.checked; save() };
+document.querySelectorAll('input[name=ovf]').forEach(x => x.onchange = () => { S.opt.ovf = x.value; save() });
+$('fallback').onchange = e => { S.opt.fallback = e.target.value; save() };
+$('splitSize').onchange = e => { S.opt.splitSize = Math.max(0, parseInt(e.target.value) || 0); e.target.value = S.opt.splitSize; save() };
+$('chunkSize').onchange = e => { S.opt.chunkSize = Math.min(800000, Math.max(20000, parseInt(e.target.value) || 150000)); e.target.value = S.opt.chunkSize; save() };
+$('autoMiss').onchange = e => { S.opt.autoMiss = e.target.checked; save() };
+$('histCap').onchange = e => { S.opt.histCap = parseInt(e.target.value); S.rooms.forEach(r => { if (r.history.length > S.opt.histCap) r.history.length = S.opt.histCap }); save(); renderHistory() };
+$('autoCount').onchange = e => { S.opt.autoCount = e.target.checked; save() };
+$('usageReset').onclick = () => { if (!confirm('사용량 기록을 초기화할까요?')) return; S.usage = { in: 0, out: 0, runs: 0 }; save(); renderUsage() };
+$('exp').onclick = () => download('memory-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(S, null, 2), 'application/json');
+$('imp').onclick = () => $('impFile').click();
+$('impFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.rooms) || !d.rooms.length) throw 0;
+    if (!confirm('현재 데이터를 백업 파일 내용으로 바꿀까요? 지금 있는 방은 모두 사라집니다')) return;
+    S = normalizeState(d); await save(); location.reload();
+  } catch { toast('올바른 백업 파일이 아닙니다') }
+  e.target.value = '';
+};
+
+/* pins */
+function addPin(t) { t = (t || '').trim(); const r = room(); if (!t || r.pins.includes(t)) return false; r.pins.push(t.slice(0, 500)); return true }
+$('pinAdd').onclick = () => { if (addPin($('pinIn').value)) { $('pinIn').value = ''; save(); renderPins() } };
+$('pinIn').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) $('pinAdd').click() };
+
+/* ================= api ================= */
+const serverReady = () => !/YOUR-ACCOUNT/.test(API_URL);
+async function call(path, body) {
+  if (!serverReady()) throw new Error('서버가 아직 연결되지 않았습니다');
+  let r;
+  try { r = await fetch(API_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }
+  catch { throw new Error('서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요') }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const m = {
+      origin: '허용되지 않은 사이트 주소입니다 (관리자 설정 확인 필요)', rate: '요청이 너무 잦습니다. 1분 뒤 다시 시도하세요',
+      daily_ip: '오늘 사용 한도를 다 썼습니다. 내일 다시 이용하세요', daily_total: '오늘 사이트 전체 사용 한도가 찼습니다. 내일 다시 이용하세요',
+      size: '기록이 너무 깁니다. 설정에서 "긴 기록 나눠 처리" 기준을 낮추세요', model: '모델 이름이 올바르지 않습니다',
+      daily_claude_ip: '오늘 Claude Opus 사용 횟수를 다 썼습니다. Gemini 모델로 바꿔서 이용하세요', daily_claude_total: '오늘 사이트 전체 Claude Opus 사용 한도가 찼습니다. Gemini 모델로 바꿔서 이용하세요'
+    }[j.error];
+    throw new Error(m || ('서버 오류: ' + String(j.error || r.status).slice(0, 160)));
+  }
+  return j;
+}
+async function genOnce(model, system, user, opt) {
+  const j = await call('/gen', { model, system, user, temperature: opt.temperature ?? 0.3, maxTokens: opt.maxTokens || 32768, json: !!opt.json });
+  const u = j.usage || {};
+  S.usage.in += u.promptTokenCount || 0; S.usage.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); S.usage.runs++;
+  if (!j.text || !j.text.trim()) {
+    const f = j.finish || '', e = new Error();
+    e.refusal = true;
+    e.message = /SAFETY|PROHIBITED|BLOCK|SPII|RECITATION/i.test(f) ? '모델이 내용을 이유로 거부했습니다 (' + f + ')'
+      : /MAX_TOKENS/i.test(f) ? '출력 토큰 한도에 걸렸습니다' : '빈 응답이 왔습니다 (' + (f || '?') + ')';
+    throw e;
+  }
+  return j.text.trim();
+}
+async function gen(system, user, opt = {}) {
+  const r = room();
+  try { return await genOnce(r.model, system, user, opt) }
+  catch (e) {
+    if (e.refusal && S.opt.fallback && S.opt.fallback !== r.model) {
+      say('다른 모델로 다시 시도 중', true);
+      return await genOnce(S.opt.fallback, system, user, opt);
+    }
+    throw new Error(e.message + (e.refusal ? '. 다른 모델로 시도하세요' : ''));
+  }
+}
+async function genJSON(system, user, opt = {}) {
+  const t = await gen(system, user, { ...opt, json: true });
+  const a = t.indexOf('['), o = t.indexOf('{');
+  const start = a === -1 ? o : o === -1 ? a : Math.min(a, o);
+  const end = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
+  return JSON.parse(t.slice(start, end + 1));
+}
+async function countTokens(texts) {
+  const m = room().model.startsWith('claude-') ? DEFAULT_MODEL : room().model;
+  try { const j = await call('/count', { model: m, texts }); return { tokens: j.tokens, exact: true } }
+  catch { return { tokens: texts.map(estTokens), exact: false } }
+}
+
+/* ================= prompts ================= */
+const PLAIN = 'Plain text only, no Markdown: no #, **, *, _, backticks, tables or bold. Symbols such as -, →, +, ( ), &, w/ and ; are fine where the instructions use them.';
+function common(r) {
+  return `In the source, "user" or "PC" means the player's character and "char" or "NPC" means the AI-played character. If CAST names are given, use them (or their abbreviations) instead of the words user/char.
+Output language: ${LANGS[r.lang].en} (keep proper nouns as they are).
+${PLAIN}
+Never invent anything that is not in the source.
+Intimate or sexual scenes: keep important dialogue and events, mark the setting briefly (e.g. "in bed", "during sex"), no graphic description.
+Output only the requested text. No preface, no notes, no code fences.`;
+}
+const abbrBlock = r => r.abbr.trim() ? '\n\nABBREVIATIONS (use these for names; do not use he/she):\n' + r.abbr.trim() : '';
+const castBlock = r => {
+  const a = [];
+  if (r.userName.trim()) a.push('user (PC) = ' + r.userName.trim());
+  if (r.charName.trim()) a.push('char (NPC) = ' + r.charName.trim());
+  return a.length ? '\n\nCAST:\n' + a.join('\n') : '';
+};
+const limitRule = (n) => n ? `\nThe result must be at most ${fmt(n)} characters including spaces and line breaks. Never exceed it.` : '';
+
+function sysLT(r) {
+  const lim = r.ltLimit;
+  return `You maintain the long-term memory file for an ongoing roleplay story. Carry out the USER COMMAND. You receive (A) the previous memory file (may be empty), (B) new chat logs or notes (may be empty), and (C) PINNED facts. Produce ONE updated memory file.
+
+Rules:
+1. Follow the TEMPLATE's numbered sections and line structure exactly. Sections marked optional may be dropped only if nothing applies.
+2. The whole file must be at most ${fmt(lim)} characters including spaces and line breaks. Aim for ${fmt(Math.round(lim * 0.9))} to ${fmt(lim)}. Never exceed it.
+3. NEVER drop: the first meeting; every relationship milestone (confessions, first times, becoming official, fights and reconciliations, promises and deals); each turning point in a character's feelings; and every PINNED fact with its specifics (dates, names, numbers, quotes).
+4. Merge, don't restart: keep everything important from (A), add what is new in (B), update anything (B) changes (current scene, counts, scores, nicknames, plans). Timeline entries are chronological and dated when dates are known.
+5. Keep concrete specifics: names, dates, places, numbers, signature lines as short exact quotes, objects with what they mean.
+6. When space runs short, compress in this order: routine daily details, repeated jokes, minor objects, then detail inside older events (shrink to one line, never delete the event).
+7. Token efficiency matters: concise memo-style sentences, no filler.${r.abbrLt ? ' Use the ABBREVIATIONS for names after first mention.' : ''}
+${common(r)}`;
+}
+function userLT(r, prev, log, extra) {
+  const pins = [...r.pins, ...(extra || [])];
+  return `USER COMMAND:
+${fill(TPL.ltCmd, r, 'lt')}
+
+TEMPLATE:
+${TPL.ltTpl}
+
+PINNED FACTS (must keep):
+${pins.length ? pins.map(p => '- ' + p).join('\n') : '(none)'}${castBlock(r)}${r.abbrLt ? abbrBlock(r) : ''}
+
+(A) PREVIOUS MEMORY FILE:
+${prev.trim() || '(empty)'}
+
+(B) NEW CHAT LOGS / NOTES:
+${log.trim() || '(none, just reorganize and compress (A))'}`;
+}
+function sysST(r) {
+  return `You convert roleplay short-term memory into a token-efficient compressed format, following the USER INSTRUCTIONS exactly (Location line, Event: list, one event per hyphen line, → + ( ) notation). Keep every event and emotional beat in order.${limitRule(r.otherLimit)}
+${common(r)}`;
+}
+function sysPS(r) {
+  return `You compress persona / user note / character setting text into token-efficient memo style, following the USER INSTRUCTIONS. Keep every piece of information; compress wording only. Keep the original section order and labels (translated).${limitRule(r.otherLimit)}
+${common(r)}`;
+}
+const userGeneric = (r, mode, source, more) => `USER INSTRUCTIONS:
+${fill(TPL[mode], r, mode)}${castBlock(r)}${abbrBlock(r)}${more || ''}
+
+SOURCE:
+${source.trim()}`;
+
+const sysShorten = (r, n, lim) => `You edit a roleplay memory text. It is ${fmt(n)} characters; the hard limit is ${fmt(lim)} characters including spaces. Rewrite it to about ${fmt(Math.round(lim * 0.93))} characters. Keep the same structure, language, numbering and notation. ${PLAIN} Keep the first meeting, every relationship milestone and every PINNED fact. Cut in this order: routine details, repeated jokes, minor objects, then detail inside older events (never delete an event). Output only the text.`;
+const sysCut = (n, lim) => `TEXT has ${fmt(n)} characters; the limit is ${fmt(lim)}. Propose edits that together cut at least ${fmt(Math.ceil((n - lim) * 1.3))} characters. Prefer shortening over deleting. Touch the least important details first. Never remove the first meeting, relationship milestones or PINNED facts.
+Return a JSON array, least important first, at most 15 items: [{"target": "exact substring copied character-for-character from TEXT", "replace": "shorter version, or empty string to delete", "why": "짧은 한국어 이유"}]`;
+const sysMissing = r => `You audit a roleplay long-term memory file. Compare SOURCE (the previous memory file plus new logs) and PINNED facts against NEW. List important story facts in SOURCE or PINNED that are missing or materially weakened in NEW: first meeting, confessions, firsts, becoming official, fights and reconciliations, promises and deals, turning points in feelings, key signature quotes, relationship-defining objects, current status and plans. Ignore trivial details and wording changes.
+Return a JSON array, at most 12 items, most important first: [{"item": "short fact with its specifics, in ${LANGS[r.lang].en}", "why": "짧은 한국어 이유"}]. Return [] if nothing important is missing.`;
+const sysAmb = () => `SOURCE is the original text (usually Korean). TRANSLATION is the converted text. Find up to 8 spots where the source is ambiguous or where the nuance (tone, intent, who did what to whom, relationship) could reasonably be rendered differently in a way that changes meaning.
+Return a JSON array: [{"current": "exact substring copied character-for-character from TRANSLATION", "alt": "alternative rendering in the same language and style", "why": "짧은 한국어 설명"}]. Return [] if nothing is ambiguous.`;
+const sysPinSuggest = r => `From MEMORY, pick up to 12 facts that must never be lost: first meeting, confessions, becoming official, firsts, major fights and reconciliations, promises, defining quotes. Skip anything already in PINNED.
+Return a JSON array: [{"item": "one-line fact with date and specifics, in ${LANGS[r.lang].en}"}]`;
+
+function plain(t) {
+  return t.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/, '')
+    .replace(/^#{1,6}\s+/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
+    .replace(/^(\s*)\*\s+/gm, '$1- ').replace(/`/g, '').trim();
+}
+function chunks(text, size) {
+  if (len(text) <= size) return [text];
+  const out = []; let cur = '';
+  for (const para of text.split(/\n{2,}/)) {
+    if (len(cur) + len(para) + 2 > size && cur) { out.push(cur); cur = '' }
+    if (len(para) > size) { const a = Array.from(para); for (let i = 0; i < a.length; i += size) out.push(a.slice(i, i + size).join('')); continue }
+    cur = cur ? cur + '\n\n' + para : para;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+/* ================= results UI ================= */
+function clearResults() { $('results').innerHTML = '' }
+function splitParts(text, size) {
+  const parts = []; let cur = '';
+  for (const line of text.split('\n')) {
+    const add = cur ? cur + '\n' + line : line;
+    if (len(add) <= size) { cur = add; continue }
+    if (cur) parts.push(cur);
+    if (len(line) > size) { const a = Array.from(line); for (let i = 0; i < a.length; i += size) parts.push(a.slice(i, i + size).join('')); cur = '' }
+    else cur = line;
+  }
+  if (cur) parts.push(cur);
+  return parts;
+}
+// block: { title, text, limit, onChange(text), actions:[[label, icon, fn]], source }
+function resultCard(block) {
+  const card = el('div', 'card');
+  const h = el('h3', null, block.title); h.appendChild(el('span', 'sp'));
+  const badge = el('span', 'k'); h.appendChild(badge);
+  const ta = el('textarea', 'res'); ta.spellcheck = false; ta.value = block.text;
+  const stats = el('div', 'stats'); const parts = el('div', 'parts');
+  const row = el('div', 'row acts');
+  row.appendChild(btn('전체 복사', 'i-copy', '', () => copyText(ta.value, ta)));
+  row.appendChild(btn('txt 저장', 'i-down', 'w', () => download((block.file || 'memory') + '.txt', ta.value)));
+  row.appendChild(btn('토큰 계산', 'i-search', 'w', () => updateTokens()));
+  (block.actions || []).forEach(([l, i, f, cls]) => row.appendChild(btn(l, i, cls || 'w', () => f(api))));
+  card.append(h, ta, stats, row, parts);
+  let tok = null;
+  function update() {
+    const n = len(ta.value), lim = block.limit;
+    badge.textContent = fmt(n) + (lim ? ' / ' + fmt(lim) : '') + '자';
+    const over = lim && n > lim; badge.style.background = over ? '#C9607E' : '#143A60'; badge.style.color = over ? '#fff' : '#8FE3FF';
+    renderStats(); renderParts();
+  }
+  function renderStats() {
+    stats.innerHTML = '';
+    const add = (a, b) => { const s = el('span', 'stat'); s.appendChild(document.createTextNode(a + ' ')); s.appendChild(el('b', null, b)); stats.appendChild(s) };
+    if (tok) {
+      add(tok.exact ? '토큰' : '토큰(추정)', fmt(tok.out));
+      if (tok.src) { add('원문', fmt(tok.src)); const p = Math.round((1 - tok.out / tok.src) * 100); add(p >= 0 ? '절감' : '증가', Math.abs(p) + '%') }
+    } else add('토큰(추정)', '≈' + fmt(estTokens(ta.value)));
+    // section breakdown
+    const secs = []; let curS = null;
+    ta.value.split('\n').forEach(l => { const m = l.match(/^(\d+)\.\s/); if (m) { curS = { n: m[1], c: 0 }; secs.push(curS) } if (curS) curS.c += len(l) + 1 });
+    if (secs.length > 1) secs.forEach(s => add(s.n + '번', fmt(s.c) + '자'));
+  }
+  function renderParts() {
+    parts.innerHTML = ''; const size = S.opt.splitSize;
+    if (!size || len(ta.value) <= size) return;
+    splitParts(ta.value, size).forEach((p, i, a) => {
+      const d = el('div', 'part'); d.appendChild(el('span', null, (i + 1) + ' / ' + a.length + ' · ' + fmt(len(p)) + '자'));
+      d.appendChild(btn((i + 1) + '번 복사', 'i-copy', 'w', () => copyText(p))); parts.appendChild(d);
+    });
+  }
+  async function updateTokens() {
+    const texts = block.source ? [ta.value, block.source] : [ta.value];
+    const r = await countTokens(texts);
+    tok = { out: r.tokens[0], src: block.source ? r.tokens[1] : 0, exact: r.exact }; renderStats();
+  }
+  ta.oninput = () => { tok = null; update(); block.onChange && block.onChange(ta.value) };
+  const api = { card, ta, update, updateTokens, get text() { return ta.value }, set text(v) { ta.value = v; tok = null; update(); block.onChange && block.onChange(v) }, block };
+  update();
+  if (S.opt.autoCount) updateTokens();
+  return api;
+}
+function optionCard(title, hint) {
+  const card = el('div', 'card'); const h = el('h3', null, title); h.appendChild(el('span', 'sp')); const cnt = el('span', 'cnt'); h.appendChild(cnt);
+  card.appendChild(h); if (hint) card.appendChild(el('p', 'hint', hint));
+  const list = el('div', 'miss'); const row = el('div', 'row'); card.append(list, row);
+  return { card, list, row, cnt };
+}
+
+/* --- missing check (LT) --- */
+async function missingCard(r, prev, log, res, rerun) {
+  const pins = r.pins.length ? r.pins.map(p => '- ' + p).join('\n') : '(none)';
+  let items = [];
+  try {
+    const p = await genJSON(sysMissing(r), `PINNED:\n${pins}\n\nSOURCE, previous memory file:\n${prev.trim() || '(empty)'}\n\nSOURCE, new logs:\n${log.trim() || '(none)'}\n\nNEW memory file:\n${res.text}`, { temperature: 0.1, maxTokens: 8192 });
+    if (Array.isArray(p)) items = p.filter(x => x && x.item).slice(0, 12);
+  } catch (e) { if (e instanceof SyntaxError) { toast('검사 결과를 읽지 못해 건너뜁니다'); return } throw e }
+  const c = optionCard('빠진 것 같은 항목');
+  c.cnt.textContent = items.length ? items.length + '개' : '';
+  if (!items.length) c.list.appendChild(el('div', 'empty', '빠진 항목 없음'));
+  items.forEach(x => {
+    const l = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.value = String(x.item);
+    const t = el('span', null, String(x.item)); if (x.why) t.appendChild(el('span', 'why', String(x.why)));
+    l.append(cb, t); c.list.appendChild(l);
+  });
+  const picked = () => [...c.list.querySelectorAll('input:checked')].map(i => i.value);
+  if (items.length) {
+    c.row.appendChild(btn('골라서 다시 정리', 'i-redo', '', () => { const p = picked(); if (!p.length) return toast('하나 이상 선택하세요'); rerun(p) }));
+    c.row.appendChild(btn('고정 서사에 추가', 'i-pin', 'w', () => { const p = picked(); let n = 0; p.forEach(x => { if (addPin(x)) n++ }); save(); renderPins(); toast(n + '개를 고정 서사에 추가했습니다') }));
+  }
+  $('results').appendChild(c.card);
+}
+
+/* --- cut candidates --- */
+async function cutCard(res, limit) {
+  say('뺄 후보 찾는 중', true);
+  const pins = room().pins.length ? '\n\nPINNED FACTS:\n' + room().pins.map(p => '- ' + p).join('\n') : '';
+  let items = [];
+  try { const p = await genJSON(sysCut(len(res.text), limit), 'TEXT:\n' + res.text + pins, { temperature: 0.1, maxTokens: 8192 }); if (Array.isArray(p)) items = p }
+  catch (e) { if (e instanceof SyntaxError) return toast('후보를 읽지 못했습니다. 다시 시도하세요'); throw e }
+  items = items.filter(x => x && typeof x.target === 'string' && x.target && res.text.includes(x.target))
+    .map(x => ({ ...x, replace: String(x.replace || ''), save: len(x.target) - len(String(x.replace || '')) })).filter(x => x.save > 0);
+  const need = len(res.text) - limit;
+  const c = optionCard('뺄 후보', '고른 것만 반영합니다. 줄어드는 글자 수를 보고 선택하세요.');
+  c.card.dataset.kind = 'cut';
+  const total = el('span', 'stat'); c.row.appendChild(total);
+  if (!items.length) c.list.appendChild(el('div', 'empty', '적당한 후보를 못 찾았습니다. "자동으로 줄이기"를 써 보세요'));
+  items.forEach((x, i) => {
+    const l = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.dataset.i = i;
+    const box = el('span', 'opt'); box.style.flex = '1';
+    const q = el('span', 'q'); q.appendChild(el('del', null, x.target));
+    if (x.replace) { q.appendChild(document.createTextNode(' → ')); q.appendChild(el('ins', null, x.replace)) }
+    box.appendChild(q); const w = el('span', 'why', (x.why || '') + ' '); w.appendChild(el('span', 'save', '−' + fmt(x.save) + '자')); box.appendChild(w);
+    l.append(cb, box); c.list.appendChild(l); cb.onchange = upd;
+  });
+  function upd() {
+    const s = [...c.list.querySelectorAll('input:checked')].reduce((a, cb) => a + items[cb.dataset.i].save, 0);
+    total.textContent = '선택 −' + fmt(s) + '자 · 적용 후 ' + fmt(len(res.text) - s) + '자' + (s >= need ? '' : ' (' + fmt(need - s) + '자 더 필요)');
+  }
+  upd();
+  if (items.length) c.row.prepend(btn('선택 반영', 'i-check', '', () => {
+    let t = res.text, n = 0;
+    [...c.list.querySelectorAll('input:checked')].forEach(cb => { const x = items[cb.dataset.i]; if (t.includes(x.target)) { t = t.replace(x.target, x.replace); n++ } });
+    t = t.replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n');
+    res.text = t; c.card.remove(); toast(n + '개 반영 · ' + fmt(len(t)) + '자');
+    if (len(t) > limit) cutCard(res, limit).catch(e => toast(e.message)).finally(() => say('대기 중'));
+  }));
+  res.card.after(c.card);
+  say(len(res.text) > limit ? '글자 수 초과 · 뺄 후보를 골라 주세요' : '완료');
+}
+async function handleOverflow(res, limit) {
+  if (!limit || len(res.text) <= limit) return;
+  if (S.opt.ovf === 'auto') {
+    let t = res.text;
+    for (let i = 0; i < 2 && len(t) > limit; i++) {
+      say('글자 수 초과 (' + fmt(len(t)) + '자) · 줄이는 중', true);
+      const pins = room().pins.length ? '\n\nPINNED FACTS:\n' + room().pins.map(p => '- ' + p).join('\n') : '';
+      t = plain(await gen(sysShorten(room(), len(t), limit), 'TEXT:\n' + t + pins));
+    }
+    res.text = t;
+  } else await cutCard(res, limit);
+}
+
+/* --- ambiguity check --- */
+async function ambCard(res, source) {
+  if (busy) return; lock(true);
+  try {
+    say('애매한 부분 찾는 중', true);
+    let items = [];
+    const p = await genJSON(sysAmb(), 'SOURCE:\n' + source + '\n\nTRANSLATION:\n' + res.text, { temperature: 0.2, maxTokens: 8192 });
+    if (Array.isArray(p)) items = p.filter(x => x && x.current && x.alt && res.text.includes(x.current));
+    const c = optionCard('애매한 부분', '원하는 쪽을 고르고 반영을 누르세요.');
+    if (!items.length) c.list.appendChild(el('div', 'empty', '애매한 부분 없음'));
+    items.forEach((x, i) => {
+      const box = el('div', 'opt');
+      if (x.why) box.appendChild(el('span', 'why', x.why));
+      const rads = el('div', 'radios'); rads.style.flexDirection = 'column'; rads.style.gap = '6px';
+      [['a', x.current], ['b', x.alt]].forEach(([v, t]) => {
+        const l = el('label', 'rad'); const r = el('input'); r.type = 'radio'; r.name = 'amb' + i; r.value = v; r.checked = v === 'a';
+        l.append(r, el('span', 'q', (v === 'a' ? '현재: ' : '대안: ') + t)); rads.appendChild(l);
+      });
+      box.appendChild(rads); c.list.appendChild(box);
+    });
+    if (items.length) c.row.appendChild(btn('반영', 'i-check', '', () => {
+      let t = res.text, n = 0;
+      items.forEach((x, i) => { const v = c.list.querySelector(`input[name=amb${i}]:checked`); if (v && v.value === 'b' && t.includes(x.current)) { t = t.replace(x.current, x.alt); n++ } });
+      res.text = t; c.card.remove(); toast(n + '곳 반영');
+    }));
+    res.card.after(c.card);
+    say('완료');
+  } catch (e) { say(e.message); toast(e.message) }
+  finally { lock(false) }
+}
+
+/* ================= history ================= */
+function pushHistory(r, mode, outs) {
+  r.history.unshift({ id: uid(), t: Date.now(), mode, model: r.model, lang: r.lang, outs });
+  const cap = parseInt(S.opt.histCap) || 30; if (r.history.length > cap) r.history.length = cap;
+}
+function renderHistory() {
+  const r = room(), box = $('hist'); box.innerHTML = ''; $('diffCard').hidden = true;
+  $('hisCnt').textContent = r.history.length + '개';
+  if (!r.history.length) { box.appendChild(el('div', 'empty', '아직 없음')); return }
+  r.history.forEach(h => {
+    const row = el('div', 'hrow'); const meta = el('div', 'meta');
+    const d = new Date(h.t);
+    meta.appendChild(el('b', null, MODES[h.mode].name)); meta.appendChild(el('span', 'sp'));
+    meta.appendChild(el('span', 'stat', `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`));
+    meta.appendChild(el('span', 'stat', (MODELS.find(m => m.id === h.model) || { name: h.model }).name));
+    meta.appendChild(el('span', 'stat', h.outs.map(o => fmt(len(o.text)) + '자').join(' + ')));
+    const btns = el('div', 'btns'); const view = el('div'); view.style.display = 'none';
+    h.outs.forEach(o => { const t = el('textarea'); t.readOnly = true; t.value = o.text; t.style.minHeight = '160px'; const lb = el('div', 'hint', o.title); view.append(lb, t) });
+    btns.appendChild(btn('보기', 'i-search', 'w', () => { view.style.display = view.style.display === 'none' ? 'flex' : 'none'; view.style.flexDirection = 'column'; view.style.gap = '6px' }));
+    btns.appendChild(btn('복사', 'i-copy', 'w', () => copyText(h.outs.map(o => o.text).join('\n\n'))));
+    if (h.mode === 'lt') {
+      btns.appendChild(btn('복원', 'i-undo', 'w', () => { if (!confirm('이 버전을 현재 장기기억으로 복원할까요?')) return; r.ltBackup = r.lt; r.lt = h.outs[0].text; $('ltPrev').value = r.lt; save(); counts(); toast('복원했습니다') }));
+      btns.appendChild(btn('지금과 비교', 'i-tpl', 'w', () => showDiff(h.outs[0].text, r.lt, d)));
+    }
+    btns.appendChild(btn('삭제', 'i-trash', 'del', () => { r.history = r.history.filter(x => x.id !== h.id); save(); renderHistory() }));
+    row.append(meta, btns, view); box.appendChild(row);
+  });
+}
+function showDiff(oldT, newT, d) {
+  const a = oldT.split('\n'), b = newT.split('\n'), n = a.length, m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const box = $('diff'); box.innerHTML = ''; let i = 0, j = 0, same = 0, add = 0, rem = 0;
+  const flush = () => { if (same) { box.appendChild(el('div', 's', '  … 같은 줄 ' + same + '개')); same = 0 } };
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) { same++; i++; j++ }
+    else if (j < m && (i >= n || dp[i][j + 1] >= dp[i + 1][j])) { flush(); box.appendChild(el('div', 'a', '+ ' + b[j])); add++; j++ }
+    else { flush(); box.appendChild(el('div', 'r', '− ' + a[i])); rem++; i++ }
+  }
+  flush();
+  $('diffInfo').textContent = `${d.getMonth() + 1}/${d.getDate()} 버전 → 현재 · 추가 ${add}줄 · 삭제 ${rem}줄`;
+  $('diffCard').hidden = false; $('diffCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ================= runs ================= */
+let busy = false, lastLT = null;
+function lock(on) { busy = on; $('go').disabled = on || !serverReady(); document.querySelectorAll('#results .btn').forEach(b => b.disabled = on) }
+
+async function runLT(extra) {
+  const r = room();
+  const prev = extra ? lastLT.prev : $('ltPrev').value;
+  const log = extra ? lastLT.log : $('ltLog').value;
+  if (!prev.trim() && !log.trim()) return toast('이전 장기기억이나 새 기록을 넣으세요');
+  const parts = chunks(log, S.opt.chunkSize);
+  let cur = prev;
+  for (let i = 0; i < parts.length; i++) {
+    say(parts.length > 1 ? `정리 중 (${i + 1} / ${parts.length})` : '정리 중', true);
+    progress(10 + Math.round(60 * i / parts.length));
+    cur = plain(await gen(sysLT(r), userLT(r, cur, parts[i], extra)));
+  }
+  progress(70);
+  if (!extra) { r.ltBackup = prev; lastLT = { prev, log } }
+  r.lt = cur; r.drafts.lt = ''; $('ltPrev').value = cur; $('ltLog').value = ''; counts();
+  clearResults();
+  const res = resultCard({
+    title: '장기기억', text: cur, limit: r.ltLimit, file: 'long-term-memory', source: (prev + '\n\n' + log).trim(),
+    onChange: v => { r.lt = v; $('ltPrev').value = v; counts(); lazySave() }
+  });
+  $('results').appendChild(res.card);
+  await handleOverflow(res, r.ltLimit);
+  pushHistory(r, 'lt', [{ title: '장기기억', text: res.text }]); save(); renderHistory();
+  if (S.opt.autoMiss) {
+    say('빠진 항목 검사 중', true); progress(90);
+    if (len(prev) + len(log) > 600000) toast('기록이 너무 길어 빠진 항목 검사는 건너뜁니다');
+    else await missingCard(r, prev, log, res, p => go(() => runLT(p)));
+  }
+}
+async function runST() {
+  const r = room(), src = $('stIn').value;
+  if (!src.trim()) return toast('단기기억 원문을 넣으세요');
+  say('변환 중', true); progress(30);
+  const out = plain(await gen(sysST(r), userGeneric(r, 'st', src)));
+  progress(80); clearResults();
+  const res = resultCard({ title: '단기기억 (' + LANGS[r.lang].ko + ')', text: out, limit: r.otherLimit, file: 'short-term-memory', source: src,
+    actions: [['애매한 부분 확인', 'i-search', a => ambCard(a, src)]] });
+  $('results').appendChild(res.card);
+  await handleOverflow(res, r.otherLimit);
+  pushHistory(r, 'st', [{ title: '단기기억', text: res.text }]); save(); renderHistory();
+}
+async function runPS() {
+  const r = room(), src = $('psIn').value;
+  if (!src.trim()) return toast('페르소나, 유저노트, 설정 원문을 넣으세요');
+  say('압축 중', true); progress(30);
+  const out = plain(await gen(sysPS(r), userGeneric(r, 'ps', src)));
+  progress(80); clearResults();
+  const res = resultCard({ title: '페르소나 · 유저노트 (' + LANGS[r.lang].ko + ')', text: out, limit: r.otherLimit, file: 'persona', source: src,
+    actions: [['애매한 부분 확인', 'i-search', a => ambCard(a, src)]] });
+  $('results').appendChild(res.card);
+  await handleOverflow(res, r.otherLimit);
+  pushHistory(r, 'ps', [{ title: '페르소나 · 유저노트', text: res.text }]); save(); renderHistory();
+}
+async function go(fn) {
+  if (busy) return;
+  lock(true); room().used = Date.now();
+  try { await fn(); say(document.querySelector('#results [data-kind=cut]') ? '글자 수 초과 · 뺄 후보를 골라 주세요' : '완료'); progress(100); renderUsage() }
+  catch (e) { say(e.message); toast(e.message) }
+  finally { lock(false); save(); setTimeout(() => progress(null), 600); $('stline').classList.remove('on') }
+}
+$('go').onclick = () => go({ lt: () => runLT(), st: runST, ps: runPS }[room().mode]);
+
+/* pin suggest */
+$('pinSuggest').onclick = () => go(async () => {
+  const r = room(), mem = r.lt.trim();
+  if (!mem) throw new Error('저장된 장기기억이 없습니다. 먼저 정리를 한 번 하세요');
+  say('추천 중', true);
+  const p = await genJSON(sysPinSuggest(r), 'PINNED:\n' + (r.pins.join('\n') || '(none)') + '\n\nMEMORY:\n' + mem, { temperature: 0.2, maxTokens: 8192 });
+  const box = $('pinSugList'); box.innerHTML = '';
+  const items = (Array.isArray(p) ? p : []).filter(x => x && x.item);
+  if (!items.length) box.appendChild(el('div', 'empty', '추천할 항목이 없습니다'));
+  items.forEach(x => { const l = el('label', 'chk'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.value = x.item; l.append(cb, el('span', null, x.item)); box.appendChild(l) });
+  $('pinSugBtns').hidden = !items.length;
+});
+$('pinSugAdd').onclick = () => {
+  let n = 0; document.querySelectorAll('#pinSugList input:checked').forEach(cb => { if (addPin(cb.value)) n++ });
+  save(); renderPins(); $('pinSugList').innerHTML = ''; $('pinSugBtns').hidden = true; toast(n + '개 추가했습니다');
+};
+
+/* token calculator */
+$('tcGo').onclick = async () => {
+  const t = $('tcIn').value; if (!t.trim()) return;
+  const r = await countTokens([t]); const o = $('tcOut'); o.innerHTML = '';
+  const add = (a, b) => { const s = el('span', 'stat'); s.appendChild(document.createTextNode(a + ' ')); s.appendChild(el('b', null, b)); o.appendChild(s) };
+  add('글자', fmt(len(t))); add(r.exact ? '토큰' : '토큰(추정)', fmt(r.tokens[0])); add('100자당', (r.tokens[0] / Math.max(1, len(t)) * 100).toFixed(1) + '토큰');
+};
+
+/* clock & boot */
+function tick() { const d = new Date(); $('clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+tick(); setInterval(tick, 15000);
+(async () => {
+  S = normalizeState(await loadState());
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch {}
+  renderRooms(); renderRoom(); renderSettings(); renderRoomsPane();
+  if (!serverReady()) { $('noServer').hidden = false; $('go').disabled = true; say('서버 미연결') }
+  save();
+})();
+</script>
+</body>
+</html>
