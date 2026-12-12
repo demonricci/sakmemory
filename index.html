@@ -629,6 +629,7 @@ function normalizeRoom(r) {
   const b = newRoom(r.name || '방');
   const x = { ...b, ...r, drafts: { ...b.drafts, ...(r.drafts || {}) } };
   if (!MODES[x.mode]) x.mode = 'lt';
+  if (!MODELS.some(m => m.id === x.model)) x.model = DEFAULT_MODEL;
   x.history = (x.history || []).filter(h => h && MODES[h.mode]);
   x.pins = Array.isArray(x.pins) ? x.pins : [];
   return x;
@@ -639,6 +640,7 @@ function normalizeState(d) {
   if (!d.rooms.some(r => r.id === d.cur)) d.cur = d.rooms[0].id;
   delete d.tpls;
   d.opt = { ...DEFAULT_OPT, ...(d.opt || {}) };
+  if (d.opt.fallback && !MODELS.some(m => m.id === d.opt.fallback)) d.opt.fallback = '';
   d.usage = { in: 0, out: 0, runs: 0, ...(d.usage || {}) };
   return d;
 }
