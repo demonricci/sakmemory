@@ -624,7 +624,7 @@ function newRoom(name) {
     abbr: '', abbrLt: false, pins: [], lt: '', ltBackup: '',
     drafts: { lt: '', st: '', ps: '' }, history: [] };
 }
-const DEFAULT_OPT = { ovf: 'ask', fallback: '', splitSize: 0, chunkSize: 150000, autoMiss: true, autoCount: true, histCap: 30 };
+const DEFAULT_OPT = { ovf: 'auto', fallback: '', splitSize: 0, chunkSize: 150000, autoMiss: true, autoCount: true, histCap: 30 };
 function normalizeRoom(r) {
   const b = newRoom(r.name || '방');
   const x = { ...b, ...r, drafts: { ...b.drafts, ...(r.drafts || {}) } };
@@ -641,6 +641,7 @@ function normalizeState(d) {
   delete d.tpls;
   d.opt = { ...DEFAULT_OPT, ...(d.opt || {}) };
   if (d.opt.fallback && !MODELS.some(m => m.id === d.opt.fallback)) d.opt.fallback = '';
+  if (!d.opt.v3) { d.opt.ovf = 'auto'; d.opt.v3 = true }
   d.usage = { in: 0, out: 0, runs: 0, ...(d.usage || {}) };
   return d;
 }
@@ -954,8 +955,23 @@ async function call(path, body) {
   }
   return j;
 }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const busyErr = e => /\b429\b|RESOURCE_EXHAUSTED|Resource exhausted|\b503\b|UNAVAILABLE/i.test(e.message || '');
+async function callRetry(path, body, label) {
+  const waits = [10, 25, 45];
+  for (let i = 0; ; i++) {
+    try { return await call(path, body) }
+    catch (e) {
+      if (!busyErr(e) || /너무 잦습니다|사용 한도/.test(e.message) || i >= waits.length) {
+        if (busyErr(e)) throw new Error('Google 서버에 요청이 몰려 있습니다. 1~2분 뒤 다시 눌러 주세요');
+        throw e;
+      }
+      for (let s = waits[i]; s > 0; s--) { if (label !== false) say('요청이 몰려 잠시 기다리는 중 · ' + s + '초 후 다시 시도 (' + (i + 1) + '/' + waits.length + ')', true); await sleep(1000) }
+    }
+  }
+}
 async function genOnce(model, system, user, opt) {
-  const j = await call('/gen', { model, system, user, temperature: opt.temperature ?? 0.3, maxTokens: opt.maxTokens || 32768, json: !!opt.json });
+  const j = await callRetry('/gen', { model, system, user, temperature: opt.temperature ?? 0.3, maxTokens: opt.maxTokens || 32768, json: !!opt.json });
   const u = j.usage || {};
   S.usage.in += u.promptTokenCount || 0; S.usage.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); S.usage.runs++;
   if (!j.text || !j.text.trim()) {
@@ -1016,7 +1032,7 @@ function sysLT(r) {
 
 Rules:
 1. Follow the TEMPLATE's numbered sections and line structure exactly. Sections marked optional may be dropped only if nothing applies.
-2. The whole file must be at most ${fmt(lim)} characters including spaces and line breaks. Aim for ${fmt(Math.round(lim * 0.9))} to ${fmt(lim)}. Never exceed it.
+2. HARD LIMIT: the whole file must be at most ${fmt(lim)} characters including spaces and line breaks. Aim for ${fmt(Math.round(lim * 0.8))} to ${fmt(Math.round(lim * 0.92))}. English runs longer than Korean, so budget each section before writing and prefer compact memo phrasing. Exceeding the limit is a failure.
 3. NEVER drop: the first meeting; every relationship milestone (confessions, first times, becoming official, fights and reconciliations, promises and deals); each turning point in a character's feelings; and every PINNED fact with its specifics (dates, names, numbers, quotes).
 4. Merge, don't restart: keep everything important from (A), add what is new in (B), update anything (B) changes (current scene, counts, scores, nicknames, plans). Timeline entries are chronological and dated when dates are known.
 5. Keep concrete specifics: names, dates, places, numbers, signature lines as short exact quotes, objects with what they mean.
@@ -1055,7 +1071,7 @@ ${fill(TPL[mode], r, mode)}${castBlock(r)}${abbrBlock(r)}${more || ''}
 SOURCE:
 ${source.trim()}`;
 
-const sysShorten = (r, n, lim) => `You edit a roleplay memory text. It is ${fmt(n)} characters; the hard limit is ${fmt(lim)} characters including spaces. Rewrite it to about ${fmt(Math.round(lim * 0.93))} characters. Keep the same structure, language, numbering and notation. ${PLAIN} Keep the first meeting, every relationship milestone and every PINNED fact. Cut in this order: routine details, repeated jokes, minor objects, then detail inside older events (never delete an event). Output only the text.`;
+const sysShorten = (r, n, lim) => `You edit a roleplay memory text. It is ${fmt(n)} characters; the hard limit is ${fmt(lim)} characters including spaces. Rewrite it to about ${fmt(Math.round(lim * 0.85))} characters, i.e. cut roughly ${Math.max(10, Math.round((1 - lim * 0.85 / n) * 100))}% of the length. Keep the same structure, language, numbering and notation. ${PLAIN} Keep the first meeting, every relationship milestone and every PINNED fact. Cut in this order: routine details, repeated jokes, minor objects, then detail inside older events (never delete an event). Output only the text.`;
 const sysCut = (n, lim) => `TEXT has ${fmt(n)} characters; the limit is ${fmt(lim)}. Propose edits that together cut at least ${fmt(Math.ceil((n - lim) * 1.3))} characters. Prefer shortening over deleting. Touch the least important details first. Never remove the first meeting, relationship milestones or PINNED facts.
 Return a JSON array, least important first, at most 15 items: [{"target": "exact substring copied character-for-character from TEXT", "replace": "shorter version, or empty string to delete", "why": "짧은 한국어 이유"}]`;
 const sysMissing = r => `You audit a roleplay long-term memory file. Compare SOURCE (the previous memory file plus new logs) and PINNED facts against NEW. List important story facts in SOURCE or PINNED that are missing or materially weakened in NEW: first meeting, confessions, firsts, becoming official, fights and reconciliations, promises and deals, turning points in feelings, key signature quotes, relationship-defining objects, current status and plans. Ignore trivial details and wording changes.
@@ -1106,7 +1122,7 @@ function resultCard(block) {
   const row = el('div', 'row acts');
   row.appendChild(btn('전체 복사', 'i-copy', '', () => copyText(ta.value, ta)));
   row.appendChild(btn('txt 저장', 'i-down', 'w', () => download((block.file || 'memory') + '.txt', ta.value)));
-  row.appendChild(btn('토큰 계산', 'i-search', 'w', () => updateTokens()));
+  const tokBtn = btn('토큰 계산', 'i-search', 'w', () => updateTokens(true)); row.appendChild(tokBtn);
   (block.actions || []).forEach(([l, i, f, cls]) => row.appendChild(btn(l, i, cls || 'w', () => f(api))));
   card.append(h, ta, stats, row, parts);
   let tok = null;
@@ -1136,10 +1152,15 @@ function resultCard(block) {
       d.appendChild(btn((i + 1) + '번 복사', 'i-copy', 'w', () => copyText(p))); parts.appendChild(d);
     });
   }
-  async function updateTokens() {
+  async function updateTokens(manual) {
     const texts = block.source ? [ta.value, block.source] : [ta.value];
+    if (manual) { tokBtn.disabled = true; tokBtn.lastChild.textContent = '계산 중…' }
     const r = await countTokens(texts);
     tok = { out: r.tokens[0], src: block.source ? r.tokens[1] : 0, exact: r.exact }; renderStats();
+    if (manual) {
+      tokBtn.disabled = false; tokBtn.lastChild.textContent = '토큰 계산';
+      toast(r.exact ? '토큰 ' + fmt(r.tokens[0]) + '개 (Gemini 기준)' : '서버가 바빠 추정치로 표시했습니다 · 약 ' + fmt(r.tokens[0]) + '토큰');
+    }
   }
   ta.oninput = () => { tok = null; update(); block.onChange && block.onChange(ta.value) };
   const api = { card, ta, update, updateTokens, get text() { return ta.value }, set text(v) { ta.value = v; tok = null; update(); block.onChange && block.onChange(v) }, block };
@@ -1219,12 +1240,14 @@ async function handleOverflow(res, limit) {
   if (!limit || len(res.text) <= limit) return;
   if (S.opt.ovf === 'auto') {
     let t = res.text;
-    for (let i = 0; i < 2 && len(t) > limit; i++) {
-      say('글자 수 초과 (' + fmt(len(t)) + '자) · 줄이는 중', true);
+    for (let i = 0; i < 3 && len(t) > limit; i++) {
+      say('글자 수 초과 (' + fmt(len(t)) + ' / ' + fmt(limit) + '자) · 줄이는 중 ' + (i + 1) + '/3', true);
       const pins = room().pins.length ? '\n\nPINNED FACTS:\n' + room().pins.map(p => '- ' + p).join('\n') : '';
-      t = plain(await gen(sysShorten(room(), len(t), limit), 'TEXT:\n' + t + pins));
+      const out = plain(await gen(sysShorten(room(), len(t), limit), 'TEXT:\n' + t + pins));
+      if (len(out) < len(t)) t = out;
     }
     res.text = t;
+    if (len(t) > limit) await cutCard(res, limit);
   } else await cutCard(res, limit);
 }
 
